@@ -1,0 +1,97 @@
+#version 460
+#include "common.glsl"
+struct Hit{float t;vec3 p,n,g,o;vec2 uv;uint m,seed;};   // o 物體座標
+#include "surf.glsl"
+vec3 vtx(uint i){i*=3u;return vec3(vp[i],vp[i+1u],vp[i+2u]);}
+// isnan 會被最佳化拿掉，改查指數位元
+bool bad(vec3 v){return any(equal(floatBitsToUint(v)&uvec3(0x7f800000u),uvec3(0x7f800000u)));}
+bool trace(vec3 o,vec3 d,float tmin,float tmax,uint mask,out Hit h){
+ rayQueryEXT q;rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,mask,o,tmin,d,tmax);while(rayQueryProceedEXT(q)){}
+ if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
+ InstRow r=irow[rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)];uint i=r.tri+uint(rayQueryGetIntersectionPrimitiveIndexEXT(q,true));
+ mat4x3 W=rayQueryGetIntersectionObjectToWorldEXT(q,true);vec2 b=rayQueryGetIntersectionBarycentricsEXT(q,true);h.t=rayQueryGetIntersectionTEXT(q,true);
+ vec3 A=vtx(i*3u),B=vtx(i*3u+1u),C=vtx(i*3u+2u);float a=1.-b.x-b.y;Attr s=at[i];
+ h.o=A*a+B*b.x+C*b.y;h.p=W*vec4(h.o,1);h.n=normalize(mat3(W)*(octD(s.n[0])*a+octD(s.n[1])*b.x+octD(s.n[2])*b.y));h.g=normalize(mat3(W)*cross(B-A,C-A));
+ if(dot(h.g,d)>0.)h.g=-h.g;if(dot(h.n,h.g)<0.)h.n=-h.n;
+ h.uv=vec2(s.uv[0],s.uv[1])*a+vec2(s.uv[2],s.uv[3])*b.x+vec2(s.uv[4],s.uv[5])*b.y;h.m=s.mat;h.seed=r.seed;return true;
+}
+// 太陽可見度：不透明物直接擋掉；玻璃依材質透過率衰減
+vec3 shadow(vec3 o,vec3 d){
+ if((pc.flags&8)!=0)return vec3(1);   // 量測用：不投影
+ rayQueryEXT q;rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,(pc.flags&4)!=0?1u:5u,o,1e-3,d,400.);while(rayQueryProceedEXT(q)){}
+ if(rayQueryGetIntersectionTypeEXT(q,true)!=gl_RayQueryCommittedIntersectionNoneEXT)return vec3(0);
+ vec3 T=vec3(1);float t=0.;
+ for(int k=0;k<3;k++){Hit h;if(!trace(o+d*t,d,1e-3,60.,2u,h))break;vec4 g=glassAt(h);T*=g.rgb*(1.-g.a);t+=h.t+1e-3;if(max(T.x,max(T.y,T.z))<.01)break;}
+ return T;
+}
+mat3 onb(vec3 n){vec3 a=abs(n.y)<.99?vec3(0,1,0):vec3(1,0,0);vec3 x=normalize(cross(a,n));return mat3(x,cross(n,x),n);}
+vec3 skyLight(vec3 d){ // 照明用天空＋太陽周圍的散射亮區
+ vec3 c=skyAt(d);c=mix(vec3(lum(c)),c,ctl[2].w);float th=acos(clamp(dot(d,SUN),-1.,1.));vec3 k=c*SKYK;k=mix(k,lum(k)*vec3(1.02,1.,.95),pc.sun.w);return (k+vec3(1.03,1.,.95)*lum(c)*(ctl[4].z*(1.+ctl[4].w*max(0.,d.x))*(1.-smoothstep(.0,.60,d.y))*step(0.,d.y))+vec3(1.,.97,.92)*ctl[4].x*exp(-th/ctl[4].y)*smoothstep(-.02,.06,d.y))*pc.sun.z;
+}
+void main(){
+ ivec2 p=coord();if(p.x>=pc.w||p.y>=pc.h||p.y>=pc.y0+96)return;
+ int k=idx(p);state=hash(uint(k)*1973u+uint(pc.sample0)*9277u+uint(pc.frame)*26699u+1u);bool live=(pc.flags&1)!=0;
+ vec3 sum=vec3(0),asum=vec3(0),ssum=vec3(0);vec4 nd=vec4(0);float ng=0.,ns=0.,sl=0.;
+ uint pk=hash(uint(k)*2654435761u+uint(pc.frame)*7919u);vec3 cp=vec3(pk&1023u,(pk>>10)&1023u,(pk>>20)&1023u)/1024.;
+ float R=float(pc.w)/1080.;
+ for(int s=0;s<pc.spp;s++){
+  vec3 q3=fract(cp+vec3(.8191725134,.6710436067,.5497004779)*float(pc.sample0+s+1));vec2 e2=q3.xy*2.-1.;vec2 j=sign(e2)*(1.-sqrt(max(vec2(0),1.-abs(e2))));   // 三角濾波
+  float t=(q3.z-.5)*ctl[3].x+((float(p.y)+.5)/float(pc.h)-.5)*ctl[3].y;                 // 快門與滾動快門
+  vec2 u=(vec2(p)+.5+j*ctl[3].z+ctl[22].xy*R*(fract(q3.z*7.+.37*q3.x)-.5)-.5*vec2(pc.w,pc.h)-vec2(pc.dx.w,pc.dy.w))/pc.eye.w;{float r2=dot(u,u);u/=1.+ctl[3].w*r2;}
+  vec3 d=normalize(pc.rt.xyz*u.x-pc.up.xyz*u.y-pc.back.xyz);d=normalize(d+cross(pc.dy.xyz,d)*t);vec3 o=pc.eye.xyz+pc.dx.xyz*t;
+  vec3 thr=vec3(1),L=vec3(0),pa=vec3(1);bool direct=true,isSky=false;float sun1=0.;vec3 L0=vec3(0);int gl=0;float path=0.;bool lost=false;vec3 fp=vec3(0);float tw=1.;
+  for(int b=0;b<5;b++){
+   Hit h;if(!trace(o,d,1e-4,2000.,b==0?15u:7u,h)){
+    if(direct&&b==0){ssum+=skyAt(d)*thr;isSky=true;}   // 直接（或穿過玻璃）看到的天空
+    else L+=thr*skyLight(d);
+    break;}
+   path+=h.t;Material m0=mat[h.m];
+   if(int(m0.props.w+.5)==15){ // 可透視玻璃：貼紙不透明處當一般表面，其餘依菲涅耳反射或穿透
+    vec4 g=glassAt(h);float c=abs(dot(d,h.g)),F=.045+.955*pow(1.-c,5.);F=min(1.,F*2./(1.+F));
+    bool film=live&&m0.base.w<=.8&&b==0&&gl==0&&m0.uv.z<=1.5&&g.a>0.&&g.a<.5;
+    if(m0.base.w>.8){vec4 q=texel(m0,h.uv);float a=1.-q.a;if(m0.base.w>.9){thr*=mix(vec3(1),min(vec3(1),q.rgb*1.6+.02),a);o=h.p+d*2e-4;if(++gl>7)break;b--;continue;}if(rand()>=a){o=h.p+d*2e-4;if(++gl>7)break;b--;continue;}}else{
+    if(film){ // 即時版：玻璃上的薄塵直接解析加上，不用抽樣，免得整片閃點
+     vec3 fa=lin(m0.base.rgb)*ctl[33].x*g.a,sd=normalize(SUN+(vec3(rand(),rand(),rand())-.5)*(SUNR+pc.sun.y)),E=skyLight(normalize(h.g+vec3(0,.6,0)))*.45;float nl=dot(h.g,sd);if(nl>0.)E+=shadow(h.p+h.g*2e-3,sd)*nl*SUNC*pc.sun.x;
+     L+=thr*fa*E;fp=fa;thr*=1.-g.a;}
+    if(film||rand()>=g.a){
+     bool rf=rand()<F;if(b==0&&gl==0&&live){rf=(s&1)==1&&F>.03;thr*=rf?F*2.:((s&1)==1?1.:2.-2.*F);if(!rf&&(s&1)==1)thr*=2.*(1.-F)*.5;tw=lum(thr);pa=vec3(tw)+fp;}
+     if(rf){d=reflect(d,h.g);o=h.p+h.g*2e-3;direct=false;}else{thr*=g.rgb;o=h.p-h.g*2e-3;}
+     if(++gl>7)break;b--;continue;}}
+   }
+   if(pc.pass==3){L=vec3(float(h.m),0,0);if(int(m0.props.w+.5)==1){ivec2 cl;vec3 g=groundAt(h.p.xz,cl);L.x=4000.+float(g.x>0.?cl.x:cl.y);}ng+=1.;px[k].col=vec4(L,1);px[k].sky=vec4(0);return;}
+   Surf f=surf(h,d,path,b>0||live&&!direct);if(f.trans<=0.&&f.metal<.5&&abs(mat[h.m].props.w-6.)>.5)f.alb*=b==0?ctl[33].x:ctl[33].z;f.alb=clamp(f.alb,vec3(.003),vec3(.98));if(bad(f.n))f.n=bad(h.g)?-d:h.g;
+   if(pc.pass==2){L=f.alb;ng+=1.;break;}
+   if(b==0){nd+=vec4(f.n,1./path);pa=mix(f.alb,vec3(1),max(f.metal,step(.2,f.spec)))+.02;if(live&&gl>0)pa=pa*tw+fp;}
+   L+=thr*f.emit;
+   float cosv=max(.02,-dot(d,f.n));vec3 F0=mix(vec3(f.spec),f.alb,f.metal),F=F0+(max(vec3(1.-f.rough),F0)-F0)*pow(1.-cosv,5.);
+   float ld=max(f.alb.x,max(f.alb.y,f.alb.z))*(1.-f.metal),lf=max(F.x,max(F.y,F.z));float ps=clamp(lf/(lf+ld*(1.-lf)+1e-4),.05,.95);if(f.rough>.8&&ld>.08)ps*=.5;
+   vec3 po=h.p+h.g*(1e-3+h.t*2e-5),mo=h.p-h.g*(1e-3+h.t*2e-5);direct=false;
+   // 太陽
+   vec3 sd=normalize(SUN+(vec3(rand(),rand(),rand())-.5)*(SUNR+pc.sun.y));float nl=dot(f.n,sd);
+   if(f.trans>0.||(nl>0.&&dot(h.g,sd)>0.)){
+    vec3 so=dot(h.g,sd)>0.?po:mo,vis=shadow(so,sd);if(b==0&&live){const int N=4;for(int i=1;i<N;i++)vis+=shadow(so,normalize(SUN+(vec3(rand(),rand(),rand())-.5)*(SUNR+pc.sun.y)));vis/=float(N);}   // 走路版：直接看到的面多打幾條影子光線
+    if(vis.y>0.){
+     float gs=dot(h.g,sd);vec3 c=f.alb*(1.-f.metal)*(gs>0.?vec3(max(nl,0.)*(1.-f.trans)):max(-nl,0.)*f.trans*f.tcol);
+     if(nl>0.&&gs>0.&&f.rough>.05){vec3 hv=normalize(sd-d);float nh=max(0.,dot(f.n,hv)),a2=sq(sq(f.rough));float D=a2/(sq(nh*nh*(a2-1.)+1.)+1e-6);float g=1./max(.1,4.*mix(nl*cosv,1.,.3));c+=(F0+(1.-F0)*pow(1.-max(0.,dot(hv,sd)),5.))*min(D*g*nl*.32,b==0?40.:3.);}
+     if(b==0)sun1=lum(thr*c*vis)/max(1e-4,lum(pa));
+     L+=thr*c*vis*mix(SUNC,lum(SUNC)*vec3(1.03,1.,.95),pc.sun.w)*pc.sun.x;}
+   }
+   if(b==0){path=0.;L0=L;}
+   if(rand()<ps){
+    thr*=F/ps;float a=sq(f.rough),ph=2.*pi*rand(),x=rand();float ct=sqrt((1.-x)/(1.+(a*a-1.)*x)),st=sqrt(max(0.,1.-ct*ct));
+    vec3 hv=onb(f.n)*vec3(cos(ph)*st,sin(ph)*st,ct);vec3 r=reflect(d,hv);if(dot(r,h.g)<=0.)r=reflect(r,h.g);d=normalize(r);o=po;
+   }else{
+    thr*=(1.-F)*(1.-f.metal)*f.alb/(1.-ps);float x=rand(),ph=2.*pi*rand();vec3 r=onb(f.n)*vec3(cos(ph)*sqrt(x),sin(ph)*sqrt(x),sqrt(1.-x));
+    if(f.trans>0.&&rand()<f.trans){r=-r;thr*=f.tcol;o=mo;if(dot(r,h.g)>0.)r=reflect(r,h.g);}else{o=po;if(dot(r,h.g)<0.)r=reflect(r,h.g);}d=normalize(r);
+   }
+   if(b>1){float q=min(.95,max(thr.x,max(thr.y,thr.z)));if(rand()>q)break;thr/=q;}
+  }
+  if(isSky){ns+=1.;continue;}
+  {vec3 I=L-L0;float mi=max(I.x,max(I.y,I.z)),cap=2.2;if(mi>cap)I*=cap/mi;L=L0+I;}   // 間接光逐樣本限幅，壓掉暗處的亮點
+  float mx=max(L.x,max(L.y,L.z)),cap=9.;if(mx>cap)L*=cap/mx;
+  if(!bad(L)&&!bad(pa)){sum+=L;asum+=pa;sl+=sun1;ng+=1.;}
+ }
+ if(pc.sample0==0){px[k].col=vec4(0);px[k].nd=ng>0.?vec4(dot(nd.xyz,nd.xyz)>1e-4?nd.xyz/ng:vec3(0,1,0),nd.w>0.?min(ng/nd.w,8.9e3):8.9e3):vec4(0,0,0,1e4);px[k].alb=vec4(0);px[k].sky=vec4(0);}
+ else if(px[k].nd.w>9e3&&ng>0.)px[k].nd=vec4(dot(nd.xyz,nd.xyz)>1e-4?nd.xyz/ng:vec3(0,1,0),nd.w>0.?min(ng/nd.w,8.9e3):8.9e3);
+ px[k].col+=vec4(sum,ng);px[k].alb.rgb+=asum;px[k].sky+=vec4(ssum*ctl[33].y,ns);if(live)px[k].alb.w+=sl;
+}

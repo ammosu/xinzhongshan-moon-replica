@@ -1,0 +1,65 @@
+#version 460
+#include "common.glsl"
+// 手機成像：降噪 → 曝光白平衡 → 區域色調（陰影拉亮）→ 色調曲線 → 天空合成 → 銳化、微粒
+// ctl[16] 區域色調：x 壓縮後斜率 y 樞紐(log2) z 細節倍率 w 暗部提升；ctl[17] 曲線：x 肩部 y 對比 z 飽和 w 黑位；ctl[23] S 形；ctl[32] 三處鼓包（暗、中亮、亮）；ctl[18] 銳化：x 光學模糊 y 銳化量 z 半徑 w 微粒
+vec3 alb(int k){return px[k].alb.rgb/max(1.,px[k].col.a);}
+vec3 irr(int j){Pixel q=px[j];return q.col.rgb/max(vec3(1e-3),q.alb.rgb);}
+// 去椒鹽點：去調變照度的亮度超出八鄰次高、次低值就拉回（低取樣時物體邊緣找不到同類鄰居，單靠邊緣保留濾波去不掉）
+vec3 despeckle(int j){
+ vec3 c=irr(j);float kp=(pc.flags&1)!=0?exp2(-px[j].alb.w/300.):1.;if(kp<.02)return c;float l=dot(c,vec3(.33)),a=1e9,b=1e9,A=-1.,B=-1.;ivec2 o=ivec2(j%pc.w,j/pc.w);int n=0;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;int k=idx(o+ivec2(x,y));if(px[k].col.a<.5)continue;float v=dot(irr(k),vec3(.33));n++;if(v<a){b=a;a=v;}else b=min(b,v);if(v>A){B=A;A=v;}else B=max(B,v);}
+ return n<4?c:c*mix(l,clamp(l,b,max(b,B)),kp)/max(l,1e-6);}
+vec4 src(int j){if(pc.pass==0)return vec4(despeckle(j),1);return pc.pass==1?tmp[j]:tmp2[j];}
+vec3 atrous(ivec2 p,int k){ // 去調變照度的邊緣保留濾波
+ int st=pc.pass==9?4:pc.pass==10?8:1<<pc.pass;Pixel q=px[k];bool live=(pc.flags&1)!=0;float keep=live?exp2(-q.alb.w/200.):1.,fresh=live?sat((q.alb.w-1.)/14.):1.;
+ vec4 nd=q.nd;vec3 a=alb(k),c0=src(k).rgb;float l0=dot(c0,vec3(.33));vec3 s=vec3(0);float n=0.;float sg=live?1.:ctl[19].x;
+ for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+  int j=idx(p+ivec2(x,y)*st);if(px[j].col.a<.5)continue;vec4 m=px[j].nd;vec3 c=src(j).rgb;float kw=float((x==0?6:abs(x)==1?4:1)*(y==0?6:abs(y)==1?4:1));
+  vec3 dn=nd.xyz-m.xyz,da=a-alb(j);float dl=abs(dot(c,vec3(.33))-l0)/(l0+.02);
+  float w=kw*exp2(-6.*dot(dn,dn)-60.*abs(nd.w-m.w)/(max(.5,nd.w)*float(st))-6.*length(da)-dl*(pc.pass==0?2.2:6.)*fresh*sg);if(x!=0||y!=0)w*=keep;s+=w*c;n+=w;}
+ return n>0.?s/n:c0;
+}
+float cover(int k){if((pc.flags&1)!=0)return tmp[k].a;Pixel q=px[k];return q.col.a/max(1.,q.col.a+q.sky.a);}
+vec4 blur(ivec2 p,ivec2 ax,float sig,int src2){
+ vec4 s=vec4(0);float n=0.;int H=int(ceil(sig*2.2)),st=max(1,int(sig/12.));for(int i=-H;i<=H;i+=st){float w=exp(-.5*float(i*i)/(sig*sig));int j=idx(p+ax*i);s+=w*(src2==0?tmp2[j]:tmp3[j]);n+=w;}return s/n;
+}
+// 區域 S 形：只作用在去掉石粒細節的基底亮度，回傳顯示端倍率，讓陰影加深、受光面拉近而不壓扁紋理
+float sBase(float l){
+ float sh=ctl[17].x,q=pow(l*(1.+l*sh*.35)/(1.+l*sh),1./2.2);q+=ctl[17].y*(q-.45)*q*(1.-q)*1.7;q=clamp(q,.02,1.);
+ vec3 t=(vec3(q)-vec3(.32,.61,.78))*vec3(10.,13.,14.);return max(.3,1.+(ctl[23].x*(q-ctl[23].y)*q*(1.-q)*(1.-q)+dot(ctl[32].xyz,exp(-t*t)))/q);
+}
+vec3 curve(vec3 c){ // 顯示端線性輸出
+ float l=lum(c),sh=ctl[17].x;float l2=l*(1.+l*sh*.35)/(1.+l*sh);c*=l2/max(l,1e-5);
+ vec3 g=pow(max(c,vec3(0)),vec3(1./2.2));float q=dot(g,vec3(.25,.65,.10)),e=q+ctl[17].y*(q-.45)*q*(1.-q)*1.7;g*=e/max(q,1e-3);
+ float m=dot(g,vec3(.25,.65,.10));g=mix(vec3(m),g,ctl[17].z);g=max(g-ctl[17].w*exp(-g*g/.004),vec3(0));
+ g=g+(1.-g)*smoothstep(.86,1.3,g)*0.;return pow(clamp(g,0.,1.),vec3(2.2));
+}
+void main(){
+ ivec2 p=coord();if(p.x>=pc.w||p.y>=pc.h)return;int k=idx(p);float R=float(pc.w)/1080.;if((pc.flags&1)!=0)R=float(pc.h)/1300.;
+ if(pc.pass==0){tmp[k]=vec4(atrous(p,k),1);return;}
+ if(pc.pass==9){tmp[k]=vec4(atrous(p,k),1);return;}
+ if(pc.pass==1||pc.pass==10){tmp2[k]=vec4(atrous(p,k),1);return;}
+ if(pc.pass==2){vec3 c=px[k].col.a>0.?atrous(p,k)*alb(k)*vec3(pc.rt.w,pc.up.w,pc.back.w):vec3(0);tmp[k]=vec4(c,1);return;}
+ if(pc.pass==3){float w=cover(k),l=log2(lum(tmp[k].rgb)+.004);tmp2[k]=vec4(w,w*l,w*l*l,0);return;}
+ float sig=ctl[19].y*R;
+ if(pc.pass==4){tmp3[k]=blur(p,ivec2(1,0),sig,0);return;}
+ if(pc.pass==5){vec4 b=blur(p,ivec2(0,1),sig,1);float w=max(b.x,1e-4),m=b.y/w,v=max(0.,b.z/w-m*m),a=v/(v+ctl[19].z);tmp2[k]=vec4(b.x,b.x*a,b.x*(m-a*m),0);return;}
+ if(pc.pass==6){tmp3[k]=blur(p,ivec2(1,0),sig*.7,0);return;}
+ if(pc.pass==7){vec4 b=blur(p,ivec2(0,1),sig*.7,1);float w=max(b.x,1e-4),l=log2(lum(tmp[k].rgb)+.004),base=(b.y*l+b.z)/w,det=l-base;
+  float pv=ctl[16].y,x=base-pv;float y=x>0.?x*ctl[16].x:x*ctl[16].w;float g=exp2(pv+y+det*ctl[16].z-l);
+  vec3 c=curve(tmp[k].rgb*g)*pow(mix(sBase(exp2(pv+y)),1.,ctl[23].z*sat(pc.sun.w)),2.2);float cv=cover(k);if(cv<1.){vec3 sk=px[k].sky.rgb/max(1.,px[k].sky.a);if((pc.flags&1)!=0){vec2 u=(vec2(p)+.5-.5*vec2(pc.w,pc.h))/pc.eye.w;sk=skyAt(normalize(pc.rt.xyz*u.x-pc.up.xyz*u.y-pc.back.xyz));}c=mix(sk*ctl[20].rgb,c,cv);}
+  // 鏡頭暗角
+  vec2 uv=(vec2(p)+.5-.5*vec2(pc.w,pc.h))/(.5*length(vec2(pc.w,pc.h)));c*=1.-ctl[20].w*dot(uv,uv);
+  tmp2[k]=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);return;}
+ if(pc.pass==6+20){rgba[k]=uint(clamp(log2(max(px[k].nd.w,.1))+4.,0.,20.)*800000.);return;}
+ if(pc.pass==28){rgba[k]=uint(px[k].col.r+.5)+1u;return;} // 材質編號（量測用）
+ if(pc.pass==27){vec3 c=px[k].col.rgb/max(1.,px[k].col.a);uvec3 q=uvec3(pow(clamp(c,0.,1.),vec3(1./2.2))*255.+.5);rgba[k]=q.x|(q.y<<8)|(q.z<<16);return;} // 反照率
+ if(pc.pass==8){
+  vec3 c=vec3(0),b=vec3(0);float n=0.,n2=0.,sf=ctl[18].x*R,wd=ctl[18].z*R;int H=int(ceil(wd*2.));H=clamp(H,1,5);
+  for(int y=-H;y<=H;y++)for(int x=-H;x<=H;x++){float d=float(x*x+y*y);float w=exp(-.5*d/(sf*sf)),w2=exp(-.5*d/(wd*wd));vec3 t=tmp2[idx(p+ivec2(x,y))].rgb;c+=w*t;n+=w;b+=w2*t;n2+=w2;}
+  c/=n;b/=n2;// 手機降噪：小於門檻的細節被抹掉（暗處門檻較高），彩度只留低頻；之後再銳化
+  const vec3 LW=vec3(.25,.65,.1);float dl=dot(c-b,LW),t=mix(ctl[21].x,ctl[21].y,smoothstep(.28,.62,dot(b,LW)))*ctl[22].z,g=dl*dl/(dl*dl+t*t);
+  c=mix(c,b+dl,ctl[21].z);c+=dl*(g-1.);c+=clamp(dl*g*ctl[18].y,-.12,.12);
+  state=hash(uint(k)+uint(pc.frame)*7919u);c+=(rand()+rand()-1.)*ctl[18].w*((pc.flags&1)!=0?.18:1.);   // 走路版畫面常停住，微粒只留一點去色帶
+  uvec3 q=uvec3(clamp(c,0.,1.)*255.+.5);if((pc.flags&2)!=0)q=q.bgr;rgba[k]=q.x|(q.y<<8)|(q.z<<16);}
+}
