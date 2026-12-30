@@ -1,0 +1,15 @@
+ // 從最南端沿可走格擴散：走路可跨 0.24 公尺以內的落差
+ vector<unsigned char> flood()const{auto&P=routePath();vector<unsigned char> seen(block.size());vector<int> q;V s=nearest({P[3][0],0,P[3][1]});int k0=at(s.x,s.z);if(k0<0||block[k0])return seen;seen[k0]=1;q.push_back(k0);
+  for(size_t h=0;h<q.size();h++){int k=q[h],i=k%nx,j=k/nx;const int D[4][2]={{1,0},{-1,0},{0,1},{0,-1}};for(auto&d:D){int a=i+d[0],b=j+d[1];if(a<0||b<0||a>=nx||b>=nz)continue;int m=b*nx+a;if(seen[m]||block[m]||fabsf(H[m]-H[k])>.24f)continue;seen[m]=1;q.push_back(m);}}return seen;}
+ // 全程連通檢查，回報卡住的位置
+ bool reach()const{auto&P=routePath();auto seen=flood();size_t ar=0;for(auto v:seen)ar+=v;if(!ar){cerr<<"起點站不住\n";return false;}
+  int bad=0,run=0;for(size_t n=3;n+3<P.size();n++){bool ok=false;int a=int((P[n][0]-X0)/C),b=int((P[n][1]-Z0)/C);for(int y=-24;y<=24&&!ok;y+=2)for(int x=-24;x<=24;x+=2){int i=a+x,j=b+y;if(i>=0&&j>=0&&i<nx&&j<nz&&seen[size_t(j)*nx+i]){ok=true;break;}}if(ok)run=0;else{bad++;if(!run++)fprintf(stderr,"  走不到：第 %zu 公尺 (%.1f, %.1f)\n",n,P[n][0],P[n][1]);}}
+  fprintf(stderr,"連通檢查：可走面積 %.0f 平方公尺，路線 %zu 點中走不到 %d 點 → %s\n",ar*C*C,P.size(),bad,bad?"不連通":"從南到北連通");return !bad;}
+ // 滑板可滑的路線：避開台階（相鄰格落差 0.045 公尺以上不走）、離障礙遠一點、偏向影片走過的線。回傳每 0.5 公尺一點
+ vector<P2> skateLine(P2 A,P2 B)const{const int N=nx*nz;vector<unsigned char> dt(N,40);vector<int> q;auto edge=[&](int k,int m){return fabsf(H[m]-H[k])>.045f;};for(int k=nx;k<N-nx;k++)if(block[k]||edge(k,k+1)||edge(k,k+nx)){dt[k]=0;q.push_back(k);}
+  for(size_t h=0;h<q.size();h++){int k=q[h];if(dt[k]>=30)continue;for(int d:{1,-1,nx,-nx}){int m=k+d;if(m>=0&&m<N&&dt[m]>dt[k]+1){dt[m]=dt[k]+1;q.push_back(m);}}}
+  vector<unsigned char> far(N,60);{auto&P=routePath();for(size_t n=0;n+1<P.size();n++)for(int e=0;e<2;e++){P2 p=e?P2{(P[n][0]+P[n+1][0])*.5f,(P[n][1]+P[n+1][1])*.5f}:P[n];int a=int((p[0]-X0)/C),b=int((p[1]-Z0)/C),r=59;for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)if(a+x>=0&&a+x<nx&&b+y>=0&&b+y<nz){auto&f=far[size_t(b+y)*nx+a+x];int d=sqrtf(x*x+y*y);if(d<f)f=d;}}}
+  V a=nearest({A[0],0,A[1]}),b=nearest({B[0],0,B[1]});int s=at(a.x,a.z),e=at(b.x,b.z);vector<float> D(N,1e9f);vector<int> pr(N,-1);using Q=pair<float,int>;priority_queue<Q,vector<Q>,greater<Q>> pq;D[s]=0;pq.push({0,s});
+  while(!pq.empty()){auto[d,k]=pq.top();pq.pop();if(d>D[k])continue;if(k==e)break;const int nb[8]={1,-1,nx,-nx,nx+1,nx-1,-nx+1,-nx-1};for(int n=0;n<8;n++){int m=k+nb[n];if(m<0||m>=N||block[m]||dt[m]<3||edge(k,m))continue;float c=(n<4?1:1.4142f)*(1+9.f/(dt[m]+1)+(dt[m]<9?2.5f:0)+far[m]*.012f);if(D[k]+c<D[m]){D[m]=D[k]+c;pr[m]=k;pq.push({D[m],m});}}}
+  vector<P2> o;if(pr[e]<0)return o;for(int k=e;k>=0;k=pr[k])o.push_back({X0+(k%nx+.5f)*C,Z0+(k/nx+.5f)*C});reverse(o.begin(),o.end());vector<P2> c=o;int w=18;for(int it=0;it<3;it++){for(int i=0;i<int(o.size());i++){float x=0,z=0;int r=min({w,i,int(o.size())-1-i});for(int j=-r;j<=r;j++){x+=o[i+j][0];z+=o[i+j][1];}c[i]={x/(2*r+1),z/(2*r+1)};int k=at(c[i][0],c[i][1]);if(k<0||block[k]||dt[k]<3)c[i]=o[i];}o=c;}
+  vector<P2> r{o[0]};for(auto&p:o)if(hypotf(p[0]-r.back()[0],p[1]-r.back()[1])>=.5f)r.push_back(p);r.push_back(o.back());return r;}

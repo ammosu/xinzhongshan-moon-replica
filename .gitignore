@@ -2,5 +2,6 @@ ref/
 out/
 logs/
 build*/
-.venv/
+.venv
 __pycache__/
+save/

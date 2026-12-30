@@ -14,6 +14,9 @@ Poly flare(const vector<WP>&key,float side,M m,int sub=8,float round=.035f,float
   if(k<=9){float t=k/9.f;float y=t*(H-r);return o+nn[i]*(q.in*powf(t,q.pw))+Y*(y0+y);}
   if(k<=13){float a=(k-9)/4.f*PI/2;return o+nn[i]*(q.in+r*(1-cosf(a)))+Y*(y0+H-r+r*sinf(a));}
   if(k==14)return o+nn[i]*(q.in+q.cap)+Y*(y0+H+.0f);return o+nn[i]*(q.in+q.cap+.01f)+Y*(y0+H-down);};
+#ifdef ROUTE
+ {vector<V> g;for(int i=0;i<n;i++)g.push_back(P(i,12));grindAdd(g,GR_LEDGE,true);}
+#endif
  for(int i=0;i<n;i++)inner.push_back({P(i,14).x,P(i,14).z});
  vector<Vertex> G(n*(K));for(int i=0;i<n;i++)for(int k=0;k<K;k++){V a=P(i+1<n?i+1:rg?1:n-1,k)-P(i?i-1:rg?n-2:0,k),b=k==0?P(i,1)-P(i,0):k==K-1?P(i,k)-P(i,k-1):k==14?nn[i]:k==13?nn[i]:P(i,k+1)-P(i,k-1);V nm=norm(cross(b,a))*side;if(dot(nm,Y*(k>9&&k<15?1.f:.2f)-nn[i]*.5f)<0)nm=-nm;if(k==15)nm=nn[i];G[i*K+k]={P(i,k),float(i),nm,float(k)};}
  for(int i=0;i+1<n;i++)for(int k=0;k+1<K;k++)quad(G[i*K+k],G[(i+1)*K+k],G[(i+1)*K+k+1],G[i*K+k+1],m);

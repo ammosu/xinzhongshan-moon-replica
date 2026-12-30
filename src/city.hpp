@@ -56,7 +56,15 @@ void apartment(){ // 白磚公寓：臨街面、南面三道腰線、屋頂樓�
   box({2.5f,4.45f,.55f},{.95f,1.05f,.75f},ac,.02f);for(int i=0;i<9;i++)bounds({2.05f,4.0f+i*.11f,.925f},{2.95f,4.05f+i*.11f,.94f},wh);for(float x:{1.9f,2.5f,3.1f})rod({x,3.85f,.0f},{x,3.85f,1.1f},.018f,wh,5);for(float z:{.1f,1.1f})for(float y:{3.75f,3.87f})rod({1.9f,y,z},{3.1f,y,z},.016f,wh,5);
   bounds({-.3f,3.42f,0},{L+.05f,3.56f,1.05f},mt(0xb9bdb6,.6f,11,.3f));rod({-.3f,3.38f,1.02f},{L+.05f,3.38f,1.02f},.07f,ac,8);bounds({.0f,-1.6f,0},{3.9f,3.0f,.5f},bd);}
 }
-void greenBuilding(){ // 公寓以北：頂樓綠色玻璃加蓋的米褐色老樓（340、740 兩格）
+#ifdef ROUTE
+// 走路版：這棟的北端實測在 z≈-83.6（由北側路線交會），只留臨街面前 12.3 公尺
+struct TrimGreen{size_t i0=parts[0].pos.size();~TrimGreen(){V r=norm(GB_-GA);auto&P=parts[0];size_t o=i0;for(size_t i=i0;i<P.pos.size();i++){auto q=P.pos[i];float lo=1e9;for(auto&v:q)lo=min(lo,dot(v-GA,r));if(lo>12.35f)continue;for(auto&v:q){float s=dot(v-GA,r);if(s>12.3f)v=v-r*(s-12.3f);}P.pos[o]=q;P.at[o++]=P.at[i];}P.pos.resize(o);P.at.resize(o);}};
+#endif
+void greenBuilding(){
+#ifdef ROUTE
+ TrimGreen trim_;
+#endif
+ // 公寓以北：頂樓綠色玻璃加蓋的米褐色老樓（340、740 兩格）
  M be=mt(0xb5a690,.85f,5,.12f,.12f,.12f,.08f),br=mt(0x574540,.8f,5,.12f,.12f,.12f,.1f),gn=mt(0x7d9088,.6f,4,.3f),gl=mt(0x86d2e4,.12f),dg=mt(0x46524e,.25f),bl=mt(0x9c8f82,.85f,5,.12f,.12f,.12f,.08f),fw=mt(0xdfe9e0,.5f),sl=mt(0x77796c,.7f,4,.6f),fr=mt(0x43464a,.5f),bd=mt(0xe0cba8,.85f,4,.4f);
  {Local l(wallF(GA,GB_-GA));tb({-.2f,-1.6f,-13},{27,16.05f,-.55f},bl);bounds({-.25f,-1.6f,-.9f},{4.3f,16.05f,-.45f},br);
   tb({0,16.0f,-12},{26,19.95f,-.12f},mt(0x5c655b,.7f,4,.5f));tb({-.02f,16.0f,-3},{3.3f,19.95f,-.11f},gn);pane(.1f,16.25f,25.9f,18.1f,-.06f,dg,mt(0x7f8d84,.6f),22,1,.06f,.06f);pane(.1f,16.25f,3.4f,18.1f,-.05f,gl,fw,3,1,.07f,.07f);bounds({0,16.0f,-.3f},{26,16.25f,.03f},fw);bounds({0,18.1f,-.2f},{26,18.2f,.03f},fw);for(int i=0;i<110;i++)bounds({.05f+i*.236f,18.2f,-.12f},{.11f+i*.236f,19.9f,-.09f},mt(i<14?0x6c8577:0x4a5248,.6f));
@@ -70,7 +78,9 @@ void greenBuilding(){ // 公寓以北：頂樓綠色玻璃加蓋的米褐色老�
  // 公寓北端兩面直立招牌
  {Local l(wallF(SA,SB-SA));for(int k=0;k<2;k++){float y=k?7.7f:10.6f;Canvas c(100,240,0x34434e);c.fx.bold=.04f;c.line(32,46,50,18,8,0xe6e8e6);c.line(50,18,68,46,8,0xe6e8e6);for(int i=0;i<5;i++)c.text(34,82+i*32,28,i==0?"公":i==1?"證":i==2?"事":i==3?"務":"所",0xdfe3e2,4);c.art(k?"law_v_liu":"law_v_liang");M m=c.material(.5f);Local r(yaw(90,V{20.25f,y,.62f}));quadUV({-.47f,0,.06f},{.47f,0,.06f},{.47f,2.2f,.06f},{-.47f,2.2f,.06f},m);quadUV({.47f,0,-.06f},{-.47f,0,-.06f},{-.47f,2.2f,-.06f},{.47f,2.2f,-.06f},m);bounds({-.48f,-.01f,-.055f},{.48f,2.21f,.055f},mt(0x34434e,.6f));}}
  // 更北一段臨街樓房
+#ifndef ROUTE
  {Local l(wallF({-29.8f,0,-88},{-3.2f,0,-20}));tb({0,-1.6f,-12},{26,13.0f,-1},mt(0xb9b4a6,.85f,5,.24f,.08f,.15f,.08f));for(int f=0;f<4;f++)for(int i=0;i<6;i++)pane(1+i*4.f,1.5f+f*3,3.6f+i*4.f,3.0f+f*3,-.98f,glassM(.4f,.1f),fr,2,1);}
+#endif
 }
 void PRSHOP();   // 走路版的粉紅簷篷店面（south.hpp）
 // 褐色高樓的一個立面：窗柱與陽台柱
@@ -123,6 +133,9 @@ void archTower(){ // 老屋後方遠處的灰色高樓：頂層一圈拱窗與�
 void southCity(){M w=mt(0xb9b2a6,.85f,5,.24f,.075f,.14f,.07f),fr=mt(0x55595c,.5f),bd=mt(0x8d877c,.85f,4,.5f);V N{-21.48f,0,8.10f},e=norm(V{-1.33f,0,4.13f});{Local l(wallF(N+e*26.f,-e));tb({0,-1.5f,-22},{26,25.5f,0},w);for(int f=0;f<7;f++){bounds({0,2.6f+f*3.3f,0},{26,2.8f+f*3.3f,.12f},bd);for(int i=0;i<6;i++)pane(1.2f+i*4.2f,3.4f+f*3.3f,3.8f+i*4.2f,5.2f+f*3.3f,.02f,glassM(.4f,.1f),fr,3,1);}for(int i=0;i<6;i++)pane(.8f+i*4.2f,-1.2f,4.4f+i*4.2f,2.0f,.02f,glassM(0,.1f),fr,3,1);}
  {Local l(wallF(N,V{-e.z,0,e.x}));for(int f=0;f<7;f++)for(int i=0;i<5;i++)pane(1.2f+i*4.2f,3.4f+f*3.3f,3.8f+i*4.2f,5.2f+f*3.3f,.02f,glassM(.4f,.1f),fr,3,1);}}
 void farCity(){if(!WALK)southCity();archTower();
+#ifdef ROUTE
+ return;   // 北側遠景改由 route_n*.hpp 依實測位置建立
+#endif
  // 遠處白色面磚樓（頂部有圓標）：簷角與圓標由 500、525、550 三格方位、仰角反推；轉角為內凹弧面，東側較高
  {M w=mt(0xffffff,.6f,4,.10f),wp=mt(0xffffff,.7f,4,.10f),dk=mt(0x2f3a40,.4f),ln=mt(0x6b7072,.6f),gl=mt(0x8fa3a8,.6f),fr=mt(0x52626a,.5f),tl[3]={mt(0x6a9ab4,.2f),mt(0x9dbcba,.25f),mt(0x93b4b4,.25f)};mats[w.id].col=V{1.0f,1.02f,1.02f};mats[wp.id].col=V{1.08f,1.08f,1.06f};
   V Q[]={{27.28f,0,-197.15f},{30.12f,0,-174.77f},{33.59f,0,-174.10f},{58,0,-169.4f}};const float TB=59.8f;

@@ -18,6 +18,13 @@ layout(binding=10,std430) buffer C{vec4 tmp3[];};
 layout(binding=11,std430) buffer Output{uint rgba[];};
 layout(binding=14,std430) readonly buffer Ctl{vec4 ctl[64];};
 layout(binding=15,std430) readonly buffer GMap{uint gm[];};
+#ifdef ROUTE
+struct SkinV{float x,y,z;uint n,j,w,c,f;};
+layout(binding=16,std430) readonly buffer SV{SkinV sv[];};
+layout(binding=18,std430) readonly buffer PrevP{float pp[];};
+layout(binding=19,std430) buffer Mo{vec4 mo[];};            // 上一格位置減這一格位置；w＝1 表示會動的東西
+layout(binding=20,std430) readonly buffer Dyn{vec4 dy[];};   // [0].x 盒數、[1..28] 每盒兩列（中心、半長）；32 起每件三列上一格變換
+#endif
 // eye.w 焦距(px)；rt/up/back.w 逐格增益；dx,dy 平移與旋轉速度（每格），dx.w,dy.w 主點偏移(px)
 layout(push_constant) uniform Push{vec4 eye,rt,up,back,dx,dy;int w,h,y0,frame,sample0,spp,pass,flags;vec4 sun;}pc;   // sun：太陽強度倍率、光源加寬、天空光倍率
 #define SUN ctl[0].xyz

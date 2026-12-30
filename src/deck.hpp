@@ -4,6 +4,10 @@
 void railPair(vector<V> p){
  M st=mt(0xc7c9cb,.22f,10,.12f,0,0,0,1),po=mt(0x3d352f,.55f);auto c=curve(p,10);int n=c.size();vector<V> lo,hi,ex;
  for(int i=0;i<n;i++){V t=c[min(i+1,n-1)]-c[max(i-1,0)];t.y=0;t=norm(t);V e{-t.z,0,t.x};if(e.x<0)e=-e;V b=c[i];b.y=sR(b.z)+.03f;c[i]=b;ex.push_back(e);float m=smooth(22.6f,25.6f,b.z);V h=b+e*ler(-.17f,.48f,m)+Y*ler(.89f,.85f,m);hi.push_back(h);lo.push_back(b+(h-b)*.57f);}
+
+#ifdef ROUTE
+ {vector<V> g;for(auto&q:hi)g.push_back(q+Y*.0225f);grindAdd(g,GR_RAIL,true);}
+#endif
  // 南端上下桿以 U 形彎相接；北端上桿平順接到單桿欄杆，下桿從第二支立柱起
  V t1=norm(c[n-1]-c[n-2]);vector<V> loop;for(int i=0;i<n;i++)if(c[i].z>23.55f)loop.push_back(lo[i]);ball(loop[0],{.0225f,.0225f,.0225f},st,14,8);for(int i=1;i<12;i++){float a=i/12.f*PI;loop.push_back(ler(lo[n-1],hi[n-1],.5f-.5f*cosf(a))+t1*(.19f*sinf(a)));}for(int i=n-1;i>=0;i--)loop.push_back(hi[i]);
  V s0=RAIL_END;auto g=curve({hi[2],hi[0],s0-RAIL_DIR*.02f,s0-RAIL_DIR*.3f},8);for(size_t i=9;i<=16;i++)loop.push_back(g[i]);tube(loop,.0225f,st,14);

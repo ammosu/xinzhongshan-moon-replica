@@ -2,7 +2,7 @@
 import numpy as np,cv2,functools
 w=np.load('out/sfm/world.npz');prm=w['prm'];K=np.array([[prm[0],0,prm[2]],[0,prm[1],prm[3]],[0,0,1.]]);D=np.array(prm[4:8]);R={i:r for i,r in enumerate(w['R'])};C={i:c for i,c in enumerate(w['C'])}
 for k,r,c in zip(w['ctx'],w['ctxR'],w['ctxC']):R[str(k)]=r;C[str(k)]=c
-def img(k):return f'ref/f1080/{k:04d}.jpg' if isinstance(k,(int,np.integer)) else f'ref/context/{k}.jpg'
+def img(k):return f'ref/f1080/{k:04d}.jpg' if isinstance(k,(int,np.integer)) else f'ref/route/{k[2:]}.jpg' if k[:2]=='r:' else f'ref/context/{k}.jpg'
 def ray(n,uv):
     uv=np.asarray(uv,np.float64).reshape(-1,1,2);q=cv2.undistortPoints(uv,K,D)[:,0];r=np.c_[q,np.ones(len(q))]@R[n];return r/np.linalg.norm(r,axis=1,keepdims=True)
 def proj(n,X):
@@ -24,3 +24,7 @@ import os
 if os.path.exists('out/sfm/ctx.npz'):   # 片段開始前的情境影格 a_0316 起（tools/sfm_ctx.py、ctx_align.py）
     _c=np.load('out/sfm/ctx.npz');XC,XCrgb=_c['X'],_c['rgb']
     for k,r,c in zip(_c['name'],_c['R'],_c['C']):R[str(k)]=r;C[str(k)]=c
+
+if os.path.exists('out/sfm/route.npz'):   # 全程每秒 2 格（tools/sfm_route.py、route_align.py）。格號加前綴 r:，例如 'r:a_0100'、'r:b_0200'，和舊的情境鏡頭分開
+    _r=np.load('out/sfm/route.npz');XR,XRrgb=_r['X'],_r['rgb']
+    for k,r,c in zip(_r['name'],_r['R'],_r['C']):R['r:'+str(k)]=r;C['r:'+str(k)]=c

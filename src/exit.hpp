@@ -8,6 +8,12 @@ int GLASS=0,DECAL=0; // 玻璃；地面汙漬貼片（只有直視光線看得�
 const V WO{-5.25f,0,-34.7f},WE{-.1297f,0,-.99155f},WN{-.99155f,0,.1297f};   // 西牆：原點、往北方向、朝外法線
 V W(float s,float y,float d=0){return WO+WE*s+Y*y+WN*d;}
 const float BW=11.1f; // 書街橫幅寬（公尺），s 由 -1.8 起
+#ifdef ROUTE
+extern const char*EXIT_NO;
+#define EXIT_TXT EXIT_NO
+#else
+#define EXIT_TXT "R9"
+#endif
 Canvas bookSign(int w,int h){ // 書街橫幅：上段深色玻璃、中段灰藍貼膜與白字、兩端書頁圖案；最高位元組＝透明度。座標由 662、700、880 三格投到牆面讀得
  const u32 CLR=0xff000000;Canvas c(w,h,CLR);float px=w/BW;auto X=[&](float s){return w-(s+1.8f)*px;};auto Yy=[&](float y){return (5.2f-y)*px;}; // s 往北＝畫面左
  auto S=[&](int x){return (w-x-.5f)/px-1.8f;};auto H=[&](int y){return 5.2f-(y+.5f)/px;};auto bot=[](float s){return ler(3.21f,3.13f,sat((s+1.2f)/7.f));};auto top=[](float s){return ler(4.23f,4.15f,sat(s/6.5f));};
@@ -55,7 +61,7 @@ void exitHall(){
   auto seam=[&](vector<P2> q,float w_=.0045f,M jm=mt(0x4a4643,.9f)){for(size_t i=0;i+1<q.size();i++){V a=W(q[i][0],q[i][1],.002f),b=W(q[i+1][0],q[i+1][1],.002f),u=norm(cross(b-a,WN))*w_;face(a-u,b-u,b+u,a+u,jm);}};seam({{9.22f,4.88f},{9.9f,4.86f},{11.09f,4.92f},{11.3f,4.92f},{11.45f,4.88f},{11.56f,4.78f},{11.62f,4.62f},{11.63f,4.50f}});seam({{8.77f,2.235f},{9.5f,2.225f},{10.33f,2.225f}},.003f,mt(0x6f6a66,.9f));for(float s:{.55f,4.1f,7.6f})seam({{s,wb(s)},{s,W(s,0).y+.95f}},.003f,mt(0x7a7672,.9f));}
  // R9 牌：貼在西牆上段的圓角深色板
  {const int PW=760,PH=490;Canvas c(PW,PH,0xff000000);auto rr=[&](int in,int col){const int r=112-in;for(int y=in;y<PH-in;y++)for(int x=in;x<PW-in;x++){float dx=0,dy=0;if(x>PW-in-r&&y<in+r)dx=x-(PW-in-r),dy=in+r-y;if(x<in+r&&y>PH-in-r)dx=in+r-x,dy=y-(PH-in-r);if(dx*dx+dy*dy<=r*r)c.put(x,y,col);}};rr(0,0xa9a7a8);rr(5,0x776b70); // 右上、左下圓角
-  c.fx.bold=.035f;for(int dx=-5;dx<=5;dx+=5)for(int dy=-5;dy<=5;dy+=5)c.text(58+dx,288+dy,300,"R9",0xe9cfc4,1,1.0f);c.text(58,288,300,"R9",0xf2604e,1,1.0f);c.fx={};c.fill(52,312,678,5,0xd9c4bc);c.text(50,395,72,"中山地下街",0xe6dcd6,HEI_MED);c.text(50,447,46,"Zhongshan Metro Mall",0xe6dcd6,1,1.0f);
+  c.fx.bold=.035f;for(int dx=-5;dx<=5;dx+=5)for(int dy=-5;dy<=5;dy+=5)c.text(58+dx,288+dy,300,EXIT_TXT,0xe9cfc4,1,1.0f);c.text(58,288,300,EXIT_TXT,0xf2604e,1,1.0f);c.fx={};c.fill(52,312,678,5,0xd9c4bc);c.text(50,395,72,"中山地下街",0xe6dcd6,HEI_MED);c.text(50,447,46,"Zhongshan Metro Mall",0xe6dcd6,1,1.0f);
   M m=c.material(.5f,0,0,0,15);Into g(GLASS);quadUV(W(10.85f,4.26f,.012f),W(9.9f,4.26f,.012f),W(9.9f,4.87f,.012f),W(10.85f,4.87f,.012f),m);}
  quad({W(8.72f,2.15f,-.004f),0,WN,0},{W(9.3f,2.15f,-.004f),0,WN,0},{W(9.3f,2.33f,-.004f),0,WN,0},{W(8.785f,2.33f,-.004f),0,WN,0},panel_);
  // 窗洞內側
@@ -113,8 +119,12 @@ void exitHall(){
    {float x=.064f;const char*z[]={"中","山","地","下","街"};c.fx.bold=.07f;for(int i=0;i<5;i++)ct(x+i*.0485f,.61f-(i%2)*.03f,.31f,z[i],0x14181a,KAI,1.0f);c.fx={};ct(.090f,.70f,.062f,"ZHONGSHAN METRO MALL",0x4a5456,1,1);}
    {float q=.045f*CH;auto sq=[&](float i,float j){c.fill(int(.397f*CW+i*q),int(.47f*CH+j*q),int(q+.5f),int(q+.5f),0x24292b);};sq(0,1);sq(0,2);sq(1,0);sq(1,1.02f);sq(2,1);sq(2,2);sq(1,2.9f);}ct(.443f,.60f,.20f,"誠品R79",0x2c3436,MING,.86f);ct(.397f,.735f,.10f,"eslite",0x30383a,7,1);ct(.450f,.735f,.085f,"UNDERGROUND",0x647173,7,1);
    {int X0=.743f*CW,X1=.975f*CW,Y0=.13f*CH,Y1=.90f*CH,r=.26f*CH;for(int y=Y0;y<Y1;y++)for(int x=X0;x<X1;x++){float dx=0,dy=0;if(x>X1-r&&y<Y0+r)dx=x-(X1-r),dy=Y0+r-y;if(x<X0+r&&y>Y1-r)dx=X0+r-x,dy=y-(Y1-r);if(dx*dx+dy*dy<=r*r)c.put(x,y,0x27323c);}
-    c.fx.bold=.03f;for(int dx=-5;dx<=5;dx+=5)for(int dy=-5;dy<=5;dy+=5)c.text(.785f*CW+dx,.70f*CH+dy,.56f*CH,"R9",0xb99a9c,1,1);c.text(.785f*CW,.70f*CH,.56f*CH,"R9",0xa8363f,1,1);c.fx={};}
-   c.art("r9_hang");M sg=c.material(.4f,0,.03f),fr=mt(0xb9a79b,.45f,10,.4f,0,0,0,.45f);bounds({0,y0,-.12f},{L,y1,-.004f},mt(0x8f8880,.5f));quadUV({.02f,y0+.02f,0},{L-.02f,y0+.02f,0},{L-.02f,y1-.02f,0},{.02f,y1-.02f,0},sg);
+    c.fx.bold=.03f;for(int dx=-5;dx<=5;dx+=5)for(int dy=-5;dy<=5;dy+=5)c.text(.785f*CW+dx,.70f*CH+dy,.56f*CH,EXIT_TXT,0xb99a9c,1,1);c.text(.785f*CW,.70f*CH,.56f*CH,EXIT_TXT,0xa8363f,1,1);c.fx={};}
+   c.art("r9_hang");
+#ifdef ROUTE
+   if(string(EXIT_NO)=="R7"){c.fill(int(.879f*CW),int(.25f*CH),int(.070f*CW),int(.52f*CH),0x3b5368);c.fx.bold=.03f;for(int dx=-4;dx<=4;dx+=4)for(int dy=-4;dy<=4;dy+=4)c.text(.884f*CW+dx,.705f*CH+dy,.55f*CH,"7",0xf3e6e2,1,1);c.text(.884f*CW,.705f*CH,.55f*CH,"7",0xe44a52,1,1);c.fx={};}
+#endif
+   M sg=c.material(.4f,0,.03f),fr=mt(0xb9a79b,.45f,10,.4f,0,0,0,.45f);bounds({0,y0,-.12f},{L,y1,-.004f},mt(0x8f8880,.5f));quadUV({.02f,y0+.02f,0},{L-.02f,y0+.02f,0},{L-.02f,y1-.02f,0},{.02f,y1-.02f,0},sg);
    mats[sg.id].col=V{.76f,.78f,.78f};for(float y:{y0,y1-.022f})bounds({0,y,-.125f},{L,y+.022f,.012f},fr);for(float x:{0.f,L-.022f})bounds({x,y0,-.125f},{x+.022f,y1,.012f},fr);for(float x:{.53f,1.47f}){rod({x,y1,-.06f},{x,y1+.24f,-.06f},.017f,steel);rod({x,y1,-.06f},{x,y1+.012f,-.06f},.035f,steel,14);}}
   // 東牆柱：開口緣輪廓
   M pi_(0x5f615b,.7f,0,0,0,2,1.1f,.25f,.5f,.2f),pl_(0x9c9e99,.7f,0,0,0,2,1.2f,.34f,.6f,.2f);vector<P2> ed={{.6f,-45.80f},{.8f,-45.70f},{1.06f,-45.59f},{1.62f,-45.66f},{2.22f,-45.82f},{2.82f,-46.03f},{3.35f,-46.22f},{3.87f,-46.42f},{4.29f,-46.72f},{4.56f,-47.11f},{4.89f,-47.73f}};for(float y=.6f;y<4.88f;y+=.08f){float z=y+.08f;auto P=[&](float yy,float x){return V{x,yy,lut(ed,yy)};};M m=y<2.05f?lower:inner;vector<P2> xi={{2.6f,-1.71f},{3.8f,-1.90f},{4.58f,-1.95f},{4.9f,-1.80f}};float xa=lut(xi,y),xz=lut(xi,z),xb=-1.36f;m=y<2.05f?pl_:pi_;face({xa,y,-44.9f},P(y,xa),P(z,xz),{xz,z,-44.9f},m);face({xb,y,-44.9f},P(y,xb),P(z,xb),{xb,z,-44.9f},m);face(P(y,xa),P(y,xb),P(z,xb),P(z,xz),m);}

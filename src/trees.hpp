@@ -6,7 +6,13 @@ struct Crown{V c,r;};
 // 樹冠空隙與畫面外葉團（data/canopy.txt）：葉簇沿日光方向的落點若在量到的日照處，就不長葉
 struct Canopy{vector<array<float,3>> gap;vector<array<float,5>> add;Canopy(){ifstream f("data/canopy.txt");if(!f)throw runtime_error("缺 data/canopy.txt");string l;while(getline(f,l)){stringstream s(l);char c=0;s>>c;if(c=='-'){array<float,3> g;s>>g[0]>>g[1]>>g[2];gap.push_back(g);}else if(c=='+'){array<float,5> g;for(float&v:g)s>>v;add.push_back(g);}}}};
 const Canopy& canopy(){static Canopy c;return c;}
-void putLit(int part,V o,V up,float s,float turn,u32 seed){float g=0;for(int i=0;i<2;i++)g=gy(o.x+SDX*(o.y-g),o.z+SDZ*(o.y-g));float x=o.x+SDX*(o.y-g),z=o.z+SDZ*(o.y-g),j=.19f+.12f*((seed>>9)&255)/255.f;for(auto&q:canopy().gap)if(hypotf(x-q[0],z-q[1])<q[2]+j&&(seed&127))return;put(part,o,up,s,turn,seed);}
+#ifdef ROUTE
+bool BAKE=false;   // 烘焙重複用的樹時不套影片的樹冠缺口
+#define BAKED if(BAKE){put(part,o,up,s,turn,seed);return;}
+#else
+#define BAKED
+#endif
+void putLit(int part,V o,V up,float s,float turn,u32 seed){BAKED float g=0;for(int i=0;i<2;i++)g=gy(o.x+SDX*(o.y-g),o.z+SDZ*(o.y-g));float x=o.x+SDX*(o.y-g),z=o.z+SDZ*(o.y-g),j=.19f+.12f*((seed>>9)&255)/255.f;for(auto&q:canopy().gap)if(hypotf(x-q[0],z-q[1])<q[2]+j&&(seed&127))return;put(part,o,up,s,turn,seed);}
 // 樹冠外形函式：回傳點是否在樹冠內
 void bigTree(V base,float lean,float rTrunk,V crownC,V crownR,M bark,vector<int> parts_,int nTips,u32 seed,float fork,float dens,float scl=1){
  Seed sd(seed);V f{base.x+(crownC.x-base.x)*lean,base.y+fork,base.z+(crownC.z-base.z)*lean};wire({base-Y*.2f,ler(base,f,.33f)+V{rnd(-.04f,.04f),0,rnd(-.04f,.04f)},ler(base,f,.7f)+V{rnd(-.05f,.05f),0,rnd(-.05f,.05f)},f},rTrunk,bark,8,18,rTrunk*.78f);
@@ -214,5 +220,7 @@ void plants(){
  shrub({{5.7f,0,-17.0f},{6.5f,0,-16.4f},{7.4f,0,-15.4f},{7.9f,0,-14.6f}},.80f,.42f,{0xa04a42,0xc07060,0x7a4a3a},.036f,.8f,.35f,81,[](float x,float z){return gy(x,z)-.05f;});
  shrub({{8.8f,0,-18.9f},{9.6f,0,-18.1f}},.55f,.50f,{0x5a7a2a,0x7a963a,0x46621f},.030f,.9f,.92f,82,[](float x,float z){return gy(x,z)-.05f;});shrub({{10.2f,0,-22.0f},{11.0f,0,-21.6f}},.60f,.55f,{0x5a7a2a,0x7a963a,0x46621f},.030f,.9f,.92f,83,[](float x,float z){return gy(x,z)-.05f;});shrub({{11.7f,0,-21.1f},{12.5f,0,-20.3f},{13.0f,0,-18.8f}},.60f,.50f,{0x5a7a2a,0x7a963a,0x46621f},.030f,.9f,.92f,84,[](float x,float z){return gy(x,z)-.05f;});
  {M ir=mt(0x2a2b2b,.5f,11,.3f);auto q=curve(vector<V>{{2.9f,0,-18.9f},{4.3f,0,-19.6f},{5.9f,0,-20.4f},{6.7f,0,-22.0f},{6.9f,0,-25.0f},{6.9f,0,-29.0f}},16);float acc=0;for(size_t i=1;i<q.size();i++){acc+=len(q[i]-q[i-1]);if(acc<.115f)continue;acc=0;V o=q[i];o.y=.12f;rod(o,o+Y*.52f,.0065f,ir,5);}for(float h:{.17f,.55f}){auto w=q;for(auto&v:w)v.y=h;wire(w,.0075f,ir,1,5);}}
+#ifndef ROUTE
  northSide();
+#endif
 }

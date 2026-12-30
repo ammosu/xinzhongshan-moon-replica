@@ -4,12 +4,28 @@
 struct Hist{vec4 irr,nd,col,sun;};   // irr.w、col.w 為已累積格數；sun.x 陽光量、sun.y 幾何覆蓋率（其餘是天空）
 layout(binding=12,std430) buffer H{Hist hist[];};
 layout(binding=13,std430) readonly buffer Cam2{vec4 peye,prt,pup,pback;ivec4 info;vec4 bo,bx,by,bz,qo,qx,qy,qz;};   // 上一格鏡頭；info：x 本格寫入區、y 是否靜止、z 重置
+#ifdef ROUTE
+// 會動的東西（板子、滑板手、道具）由 trace 逐畫素給上一格位置；nearB：盒子旁邊或影子掃過的地面，歷史要短，影子才不會拖尾
+#define CARRY(P,j) ((P)+mo[j].xyz)
+#define ONB(P,j) (mo[j].w>.5)
+bool nearB(vec3 P){int n=int(dy[0].x);vec3 d=SUN;d+=vec3(equal(d,vec3(0)))*1e-6;for(int i=0;i<n;i++){vec3 l=P-dy[1+2*i].xyz,e=dy[2+2*i].xyz;if(all(lessThan(abs(l),e)))return true;vec3 a=(-e-l)/d,b=(e-l)/d,m=min(a,b),M=max(a,b);if(max(max(m.x,m.y),max(m.z,0.))<min(M.x,min(M.y,M.z)))return true;}return false;}
+#define NEARB(P,j) bool ob=ONB(P,j),nb=ob||nearB(P);
+#define ISB(P) ob
+#define NB1 8.
+#define NB2 4.
+#else
 // 滑板：bo..bz 本格姿態（bo.w 有沒有在動、bx.w 沿前後放寬的公尺數），qo..qz 上一格
 vec3 toB(vec3 v){return vec3(dot(v,bx.xyz),dot(v,by.xyz),dot(v,bz.xyz));}
 vec3 carry(vec3 P){if(bo.w<.5)return P;vec3 l=toB(P-bo.xyz);if(abs(l.x)>.13||abs(l.z)>.43||l.y<.006||l.y>.19)return P;return qo.xyz+qx.xyz*l.x+qy.xyz*l.y+qz.xyz*l.z;}
 bool onB(vec3 P){if(bo.w<.5)return false;vec3 l=toB(P-bo.xyz);return abs(l.x)<.13&&abs(l.z)<.43&&l.y>.006&&l.y<.19;}
 bool nearB(vec3 P){ // 板子旁邊，或影子掃過的地面：歷史要短，影子才不會拖尾
  if(bo.w<.5)return false;vec3 l=toB(P-bo.xyz),d=toB(SUN),e=vec3(.20,.14,.48+bx.w);l.y-=.08;if(all(lessThan(abs(l),e)))return true;d+=vec3(equal(d,vec3(0)))*1e-6;vec3 a=(-e-l)/d,b=(e-l)/d,m=min(a,b),M=max(a,b);return max(max(m.x,m.y),max(m.z,0.))<min(M.x,min(M.y,M.z));}
+#define CARRY(P,j) carry(P)
+#define NEARB(P,j) bool nb=nearB(P);
+#define ISB(P) onB(P)
+#define NB1 2.5
+#define NB2 2.
+#endif   // 影片版展開後必須與原文相同（tools/keycheck.sh）
 bool prev(vec3 pos,out vec2 q,out float dist){vec3 d=pos-peye.xyz;float z=-dot(d,pback.xyz);dist=length(d);if(z<.02)return false;
  q=vec2(dot(d,prt.xyz),-dot(d,pup.xyz))/z*peye.w+.5*vec2(pc.w,pc.h)-.5;return q.x>-.5&&q.y>-.5&&q.x<float(pc.w)-.5&&q.y<float(pc.h)-.5;}
 vec3 world(ivec2 p,float t){vec2 u=(vec2(p)+.5-.5*vec2(pc.w,pc.h))/pc.eye.w;vec3 d=normalize(pc.rt.xyz*u.x-pc.up.xyz*u.y-pc.back.xyz);return pc.eye.xyz+d*(t>9e3?1e5:t);}
@@ -20,10 +36,10 @@ void main(){
   vec4 nd=px[k].nd;float ga=max(px[k].col.a,1.);vec3 a=px[k].alb.rgb/ga,tot=px[k].col.rgb/ga/max(a,vec3(1e-3));float n=0.,su=px[k].alb.w/ga,hs=0.,sc=6.;vec3 irr=clamp(tot-su*S,vec3(0),vec3(14.)),h=vec3(0);bool none=px[k].col.a<.5;
   if(info.z==0){
    if(still){h=hist[old+k].irr.rgb;n=hist[old+k].irr.w;hs=hist[old+k].sun.x;}
-   else{vec2 q;float dist;vec3 wp=world(p,nd.w);bool nb=nearB(wp);if(prev(carry(wp),q,dist)){ivec2 i=ivec2(floor(q));vec2 f=q-vec2(i);float ws=0.;
+   else{vec2 q;float dist;vec3 wp=world(p,nd.w);NEARB(wp,k)if(prev(CARRY(wp,k),q,dist)){ivec2 i=ivec2(floor(q));vec2 f=q-vec2(i);float ws=0.;
      for(int y=0;y<2;y++)for(int x=0;x<2;x++){ivec2 r=i+ivec2(x,y);if(r.x<0||r.y<0||r.x>=pc.w||r.y>=pc.h)continue;Hist s=hist[old+idx(r)];bool ok=!none&&s.nd.w<9e3&&abs(s.nd.w-dist)<(nb?.012+.010*dist:.02+.05*dist)&&dot(s.nd.xyz,nd.xyz)>.55*length(nd.xyz)*length(s.nd.xyz);
       if(ok){float w=mix(1.-f.x,f.x,float(x))*mix(1.-f.y,f.y,float(y))+1e-4;h+=w*s.irr.rgb;hs+=w*s.sun.x;n+=w*s.irr.w;ws+=w;}}
-     if(ws>.01){h/=ws;hs/=ws;n=min(n/ws,nb?(onB(wp)?10.:2.5):28.);if(nb)sc=1.;}else n=0.;}}}
+     if(ws>.01){h/=ws;hs/=ws;n=min(n/ws,nb?(ISB(wp)?10.:NB1):28.);if(nb)sc=1.;}else n=0.;}}}
   n=min(n,4095.);float cy=info.z==0&&still?hist[old+k].sun.y:0.;
   if(none){hist[cur+k].sun=vec4(hs,cy,0,0);hist[cur+k].irr=vec4(h,n);hist[cur+k].nd=still&&n>0.?hist[old+k].nd:nd;px[k].alb.w=n;return;}
   hist[cur+k].sun=vec4(mix(hs,su,1./(still?n+1.:min(n,sc)+1.)),cy,0,0);irr=mix(h,irr,1./(n+1.));hist[cur+k].irr=vec4(irr,n+1.);hist[cur+k].nd=nd;px[k].col.rgb=irr*max(a,vec3(1e-3))*ga;px[k].alb.w=n+1.;return;}
@@ -35,15 +51,15 @@ void main(){
    else{float near=px[k].nd.w,lo=1.,hi=0.;ivec2 b=p;vec3 m=vec3(0),m2=vec3(0);float mn=0.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){int j=idx(p+ivec2(x,y));float v=px[j].col.a/max(1.,px[j].col.a+px[j].sky.a);lo=min(lo,v);hi=max(hi,v);if(px[j].col.a>.5){vec3 t=tmp[j].rgb;t=t/(1.+t);m+=t;m2+=t*t;mn+=1.;}float w=px[j].nd.w;if(w<near*.98){near=w;b=clamp(p+ivec2(x,y),ivec2(0),ivec2(pc.w-1,pc.h-1));}}
     m/=max(1.,mn);vec3 sd=sqrt(max(vec3(0),m2/max(1.,mn)-m*m));vec2 q;float dist;
-    vec3 wb=world(b,px[idx(b)].nd.w);bool nb=nearB(wb);if(prev(carry(wb),q,dist)){q-=vec2(b-p);ivec2 i=ivec2(floor(q));vec2 f=q-vec2(i);
+    vec3 wb=world(b,px[idx(b)].nd.w);NEARB(wb,idx(b))if(prev(CARRY(wb,idx(b)),q,dist)){q-=vec2(b-p);ivec2 i=ivec2(floor(q));vec2 f=q-vec2(i);
      #define HS(a,b) hist[old+idx(i+ivec2(a,b))]
      float w4[4]=float[4]((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y),ws=0.;hc=0.;
      for(int g=0;g<4;g++){Hist s=HS(g&1,g>>1);hc+=w4[g]*s.sun.y;if(s.col.w>.5&&(!nb||s.nd.w<9e3&&abs(s.nd.w-dist)<.012+.010*dist)){h+=w4[g]*s.col.rgb;n+=w4[g]*s.col.w;ws+=w4[g];}}
-     if(ws>.999&&!(nb&&!onB(wb))&&i.x>0&&i.y>0&&i.x<pc.w-2&&i.y<pc.h-2){ // 四乘四立方取樣：重複重新取樣時石粒與欄杆才不會愈來愈糊
+     if(ws>.999&&!(nb&&!ISB(wb))&&i.x>0&&i.y>0&&i.x<pc.w-2&&i.y<pc.h-2){ // 四乘四立方取樣：重複重新取樣時石粒與欄杆才不會愈來愈糊
       vec4 X=vec4(((-.5*f.x+1.)*f.x-.5)*f.x,(1.5*f.x-2.5)*f.x*f.x+1.,((-1.5*f.x+2.)*f.x+.5)*f.x,(.5*f.x-.5)*f.x*f.x),Y=vec4(((-.5*f.y+1.)*f.y-.5)*f.y,(1.5*f.y-2.5)*f.y*f.y+1.,((-1.5*f.y+2.)*f.y+.5)*f.y,(.5*f.y-.5)*f.y*f.y);
       vec3 q4=vec3(0);bool ok=true;for(int y=0;y<4&&ok;y++)for(int x=0;x<4;x++){vec4 s=HS(x-1,y-1).col;if(s.w<.5){ok=false;break;}q4+=X[x]*Y[y]*s.rgb/(1.+s.rgb);}if(ok){q4=clamp(q4,vec3(0),vec3(.995));h=q4/(1.-q4);ws=1.;}}
      if(ws>1e-3){h/=ws;n/=ws;}hc=clamp(hc,lo,hi);cn=8.;
-     if(mn>.5){vec3 t=h/(1.+h);t=clamp(t,m-1.4*sd,m+1.4*sd);h=t/max(vec3(1e-3),1.-t);}n=min(n,nb?(onB(wb)?6.:2.):9.);}}}
+     if(mn>.5){vec3 t=h/(1.+h);t=clamp(t,m-1.4*sd,m+1.4*sd);h=t/max(vec3(1e-3),1.-t);}n=min(n,nb?(ISB(wb)?6.:NB2):9.);}}}
   n=min(n,4095.);hist[cur+k].sun.y=mix(hc,cv,1./(cn+1.));hist[cur+k].col=have?vec4(mix(h,c,1./(n+1.)),n+1.):vec4(h,n);return;}
  tmp[k]=vec4(hist[cur+k].col.rgb,hist[cur+k].sun.y);
 }

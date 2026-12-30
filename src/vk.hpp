@@ -15,7 +15,12 @@ struct GPU{
  vector<Buffer> buffers;vector<VkAccelerationStructureKHR> blas;VkAccelerationStructureKHR top{};
  Buffer pos,attr,mat,tex,sky,inst,ctl,pixels,tmp,tmp2,tmp3,result,hist,cam2,gmap;
  // 會動的實例（滑板）：insts 最後 ndyn 個；每格重建頂層加速結構
- int ndyn=0;Buffer ibuf,topScratch;u32 ninst=0;vector<VkAccelerationStructureInstanceKHR> dynI;
+ int ndyn=0;
+#ifdef ROUTE
+ // 滑板手：頂點由 skin.comp 每格更新、底層加速結構每格重建；motion 逐畫素記會動的東西上一格在哪
+ struct SkinV{V p;u32 n,j,w,c,f;};vector<int> skinParts;vector<SkinV> skinV;Buffer skinB,bones,prevP,motion,dynB,skinScratch;u32 skinBase=0;size_t skinSc=0;VkPipeline skinPipe{};vector<u32> dynMask;
+#endif
+ Buffer ibuf,topScratch;u32 ninst=0;vector<VkAccelerationStructureInstanceKHR> dynI;
  GPU(){
   VkApplicationInfo info{VK_STRUCTURE_TYPE_APPLICATION_INFO};info.apiVersion=VK_API_VERSION_1_2;
   VkInstanceCreateInfo ic{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ic.pApplicationInfo=&info;CK(vkCreateInstance(&ic,nullptr,&ins));
@@ -82,20 +87,33 @@ struct GPU{
    VkAccelerationStructureGeometryKHR g{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};g.flags=VK_GEOMETRY_OPAQUE_BIT_KHR;g.geometryType=VK_GEOMETRY_TYPE_TRIANGLES_KHR;auto& t=g.geometry.triangles;t.sType=VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
    t.vertexFormat=VK_FORMAT_R32G32B32_SFLOAT;t.vertexStride=12;t.maxVertex=parts[i].pos.size()*3-1;t.vertexData.deviceAddress=pos.addr+VkDeviceAddress(first[i])*36;t.indexType=VK_INDEX_TYPE_NONE_KHR;
    VkAccelerationStructureBuildGeometryInfoKHR bi{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};bi.type=VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;bi.geometryCount=1;bi.pGeometries=&g;bi.flags=VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
+#ifdef ROUTE
+   for(int s:skinParts)if(s==int(i)){bi.flags=VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;EXT(GetAccelerationStructureBuildSizesKHR);u32 c=parts[i].pos.size();VkAccelerationStructureBuildSizesInfoKHR z{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};GetAccelerationStructureBuildSizesKHR(dev,VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,&bi,&c,&z);if(s==skinParts[0])skinBase=first[i]*3;skinSc=max(skinSc,size_t(z.buildScratchSize)+512);}
+#endif
    blas.push_back(makeAS(bi,parts[i].pos.size()));
   }
   vector<Inst> all;for(size_t i=0;i<parts.size();i++)if((i==0||parts[i].glass||parts[i].decal)&&blas[i])all.push_back({F{},int(i),0});for(auto&q:insts)if(blas[q.part])all.push_back(q);
   vector<VkAccelerationStructureInstanceKHR> vi;vector<InstRow> rows;EXT(GetAccelerationStructureDeviceAddressKHR);size_t eff=0;
   for(auto&q:all){VkAccelerationStructureInstanceKHR o{};const F&m=q.f;V o3=m.o;for(int r=0;r<3;r++){V x=m.x,y=m.y,z=m.z;o.transform.matrix[r][0]=x[r];o.transform.matrix[r][1]=y[r];o.transform.matrix[r][2]=z[r];o.transform.matrix[r][3]=o3[r];}
    o.instanceCustomIndex=rows.size();o.mask=parts[q.part].glass?2:parts[q.part].leaf?4:parts[q.part].decal?8:1;o.flags=VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
-   VkAccelerationStructureDeviceAddressInfoKHR di{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR};di.accelerationStructure=blas[q.part];o.accelerationStructureReference=GetAccelerationStructureDeviceAddressKHR(dev,&di);vi.push_back(o);rows.push_back({first[q.part],q.seed,0,0});eff+=parts[q.part].pos.size();}
+   VkAccelerationStructureDeviceAddressInfoKHR di{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR};di.accelerationStructure=blas[q.part];o.accelerationStructureReference=GetAccelerationStructureDeviceAddressKHR(dev,&di);vi.push_back(o);rows.push_back({first[q.part],q.seed,0,0});
+#ifdef ROUTE
+   if(int d=int(&q-all.data())-(int(all.size())-ndyn);d>=0)rows.back().pad0=d+1;for(int s:skinParts)if(s==q.part)rows.back().pad1=first[q.part]*3-skinBase+1;
+#endif
+eff+=parts[q.part].pos.size();}
   inst=upload(rows);Buffer ib=buf(vi.size()*sizeof(vi[0]),VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);put(ib,0,vi.data(),vi.size()*sizeof(vi[0]));
   {VkAccelerationStructureGeometryKHR g{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};g.flags=VK_GEOMETRY_OPAQUE_BIT_KHR;g.geometryType=VK_GEOMETRY_TYPE_INSTANCES_KHR;auto& v=g.geometry.instances;v.sType=VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;v.data.deviceAddress=ib.addr;
    VkAccelerationStructureBuildGeometryInfoKHR bi{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};bi.type=VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;bi.geometryCount=1;bi.pGeometries=&g;bi.flags=VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;top=makeAS(bi,vi.size());
    if(ndyn){ibuf=ib;ninst=vi.size();dynI.assign(vi.end()-ndyn,vi.end());EXT(GetAccelerationStructureBuildSizesKHR);VkAccelerationStructureBuildSizesInfoKHR sz{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};GetAccelerationStructureBuildSizesKHR(dev,VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,&bi,&ninst,&sz);topScratch=buf(sz.buildScratchSize+256);}}
   cerr<<nt/1000<<"k 三角形（展開 "<<eff/1000<<"k）、"<<vi.size()<<" 個實例、"<<mats.size()<<" 種材質\n";
   size_t N=size_t(w)*h;pixels=buf(N*64);tmp=buf(N*16);tmp2=buf(N*16);tmp3=buf(N*16);result=buf(N*4,0,true,true);hist=buf(live?N*128:16);cam2=buf(256,0,true);ctl=buf(1024,0,true);
-  Buffer a[]={pos,attr,mat,tex,sky,inst,pixels,tmp,tmp2,tmp3,result,hist,cam2,ctl,gmap};constexpr int NB=1+sizeof(a)/sizeof(a[0]);
+#ifdef ROUTE
+  skinB=skinV.empty()?buf(16):upload(skinV);bones=buf(80*16,0,true);prevP=buf(max<size_t>(16,skinV.size()*12));motion=buf(live?N*16:16);dynB=buf((32+3*max(1,ndyn))*16,0,true);memset(dynB.ptr,0,(32+3*max(1,ndyn))*16);if(skinSc)skinScratch=buf(skinSc*skinParts.size());dynMask.assign(ndyn,0);for(int i=0;i<ndyn;i++)dynMask[i]=dynI[i].mask;
+  Buffer a[]={pos,attr,mat,tex,sky,inst,pixels,tmp,tmp2,tmp3,result,hist,cam2,ctl,gmap,skinB,bones,prevP,motion,dynB};
+#else
+  Buffer a[]={pos,attr,mat,tex,sky,inst,pixels,tmp,tmp2,tmp3,result,hist,cam2,ctl,gmap};
+#endif
+  constexpr int NB=1+sizeof(a)/sizeof(a[0]);
   VkDescriptorSetLayoutBinding binds[NB]{};for(int i=0;i<NB;i++)binds[i]={(u32)i,i?VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1,VK_SHADER_STAGE_COMPUTE_BIT,nullptr};
   VkDescriptorSetLayoutCreateInfo di{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};di.bindingCount=NB;di.pBindings=binds;CK(vkCreateDescriptorSetLayout(dev,&di,nullptr,&dsl));
   VkDescriptorPoolSize ps[]={{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,NB-1},{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1}};
@@ -113,10 +131,25 @@ struct GPU{
    VkComputePipelineCreateInfo pc{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};pc.layout=layout;pc.stage={VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,nullptr,0,VK_SHADER_STAGE_COMPUTE_BIT,module,"main",nullptr};
    CK(vkCreateComputePipelines(dev,VK_NULL_HANDLE,1,&pc,nullptr,&pipes[i]));vkDestroyShaderModule(dev,module,nullptr);
   }
+#ifdef ROUTE
+  {ifstream f(filesystem::path(SHADER_DIR)/"skin.spv",ios::binary|ios::ate);if(!f)throw runtime_error("找不到 skin shader");vector<u32> words(f.tellg()/4);f.seekg(0);f.read((char*)words.data(),words.size()*4);VkShaderModuleCreateInfo sm{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};sm.pCode=words.data();sm.codeSize=words.size()*4;VkShaderModule module;CK(vkCreateShaderModule(dev,&sm,nullptr,&module));VkComputePipelineCreateInfo pc{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};pc.layout=layout;pc.stage={VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,nullptr,0,VK_SHADER_STAGE_COMPUTE_BIT,module,"main",nullptr};CK(vkCreateComputePipelines(dev,VK_NULL_HANDLE,1,&pc,nullptr,&skinPipe));vkDestroyShaderModule(dev,module,nullptr);}
+#endif
   if(stage.b){release(stage);stage={};}
  }
+#ifdef ROUTE
+ void barAll(){VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};mb.srcAccessMask=VK_ACCESS_MEMORY_WRITE_BIT;mb.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,1,&mb,0,nullptr,0,nullptr);}
+ // 蒙皮並重建角色的底層加速結構（錄進目前的指令緩衝；骨架先寫進 bones）
+ void skin(){if(skinV.empty())return;Push pc{};pc.w=skinBase;pc.h=skinV.size();barAll();vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,skinPipe);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,layout,0,1,&ds,0,nullptr);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(pc),&pc);vkCmdDispatch(cmd,(skinV.size()+63)/64,1,1);barAll();
+  EXT(CmdBuildAccelerationStructuresKHR);u32 at0=skinBase;for(size_t k=0;k<skinParts.size();k++){int i=skinParts[k];u32 n=parts_n[k];VkAccelerationStructureGeometryKHR g{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};g.flags=VK_GEOMETRY_OPAQUE_BIT_KHR;g.geometryType=VK_GEOMETRY_TYPE_TRIANGLES_KHR;auto& t=g.geometry.triangles;t.sType=VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;t.vertexFormat=VK_FORMAT_R32G32B32_SFLOAT;t.vertexStride=12;t.maxVertex=n*3-1;t.vertexData.deviceAddress=pos.addr+VkDeviceAddress(at0)*12;t.indexType=VK_INDEX_TYPE_NONE_KHR;
+   VkAccelerationStructureBuildGeometryInfoKHR bi{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};bi.type=VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;bi.geometryCount=1;bi.pGeometries=&g;bi.flags=VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;bi.dstAccelerationStructure=blas[i];bi.scratchData.deviceAddress=(skinScratch.addr+k*skinSc+255)&~uint64_t(255);VkAccelerationStructureBuildRangeInfoKHR rg{n,0,0,0};const auto* pr=&rg;CmdBuildAccelerationStructuresKHR(cmd,1,&bi,&pr);at0+=n*3;}barAll();}
+ vector<u32> parts_n;   // 各蒙皮件的三角形數
+#endif
  void moveInst(const F*f){ // 錄進目前的指令緩衝：改最後 ndyn 個實例的位置，重建頂層
-  for(int i=0;i<ndyn;i++){V m[4]={f[i].x,f[i].y,f[i].z,f[i].o};for(int r=0;r<3;r++)for(int c=0;c<4;c++)dynI[i].transform.matrix[r][c]=m[c][r];}
+  for(int i=0;i<ndyn;i++){V m[4]={f[i].x,f[i].y,f[i].z,f[i].o};for(int r=0;r<3;r++)for(int c=0;c<4;c++)dynI[i].transform.matrix[r][c]=m[c][r];
+#ifdef ROUTE
+   dynI[i].mask=dynMask[i];
+#endif
+  }
   auto bar=[&]{VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};mb.srcAccessMask=VK_ACCESS_MEMORY_WRITE_BIT;mb.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,1,&mb,0,nullptr,0,nullptr);};
   size_t e=sizeof(dynI[0]);vkCmdUpdateBuffer(cmd,ibuf.b,(ninst-ndyn)*e,ndyn*e,dynI.data());bar();
   VkAccelerationStructureGeometryKHR g{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};g.flags=VK_GEOMETRY_OPAQUE_BIT_KHR;g.geometryType=VK_GEOMETRY_TYPE_INSTANCES_KHR;auto& v=g.geometry.instances;v.sType=VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;v.data.deviceAddress=ibuf.addr;
@@ -129,6 +162,9 @@ struct GPU{
  void dispatch(int i,Push pc,int rows){begin();record(i,pc,rows);submit();}
  ~GPU(){
   cerr<<"顯存 "<<highwater/1048576<<" MiB、單次提交最長 "<<peakMS<<" ms\n";if(!layout)return;EXT(DestroyAccelerationStructureKHR);
+#ifdef ROUTE
+  if(skinPipe)vkDestroyPipeline(dev,skinPipe,nullptr);
+#endif
   for(auto p:pipes)if(p)vkDestroyPipeline(dev,p,nullptr);vkDestroyPipelineLayout(dev,layout,nullptr);vkDestroyDescriptorPool(dev,dp,nullptr);vkDestroyDescriptorSetLayout(dev,dsl,nullptr);
   DestroyAccelerationStructureKHR(dev,top,nullptr);for(auto b:blas)if(b)DestroyAccelerationStructureKHR(dev,b,nullptr);for(auto b:buffers)release(b);
   vkDestroyCommandPool(dev,pool,nullptr);vkDestroyDevice(dev,nullptr);vkDestroyInstance(ins,nullptr);

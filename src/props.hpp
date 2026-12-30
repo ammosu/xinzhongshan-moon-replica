@@ -13,7 +13,14 @@ void streetLamp(){ // 老屋前的路燈與消防栓標誌
 void blueBin(){ // 老屋牆邊的藍色回收桶（影片中的藍色貨車是行駛中的車，不放進場景）
  V o{-17.33f,0,-33.6f};o.y=gy(o.x,o.z);Local l(yaw(60,o));bounds({.62f,0,-.2f},{.74f,2.05f,-.05f},mt(0xe6e8e6,.6f));bounds({-1.1f,1.95f,-.2f},{.74f,2.07f,-.05f},mt(0xe6e8e6,.6f));bounds({-1.1f,0,-.24f},{.66f,1.98f,-.18f},mt(0x8f959a,.7f));M b=mt(0x2a6fb4,.45f,11,.1f),d=mt(0x1b4f86,.5f);box({0,.62f,0},{.70f,1.1f,.72f},b,.04f,2);box({0,1.2f,.02f},{.76f,.08f,.80f},d,.03f,2);bounds({-.25f,.55f,.361f},{.25f,.9f,.366f},mt(0xdfe6ea,.6f));for(float x:{-.28f,.28f})rod({x-.04f,.08f,-.3f},{x+.04f,.08f,-.3f},.08f,mt(0x1a1a1a,.8f),12);}
 // 平貼地面的葉片：橢圓輪廓、中肋、微翹
-void flatLeaf(V o,V d,V up,float l,float w,M m,u32 seed){Seed sd(seed);d=norm(d-up*dot(d,up));V s=norm(cross(d,up));const int N=9;float c1=rnd(.02f,.10f),c2=rnd(-.25f,.25f),tw=rnd(-.5f,.5f);auto P=[&](float t,float k){float hw=w*.5f*powf(sinf(PI*powf(t,.82f)),.72f);float e=k*hw;return o+d*(l*(t-.5f))+s*(e+w*.10f*sinf(t*5+c2*9))+up*(.003f+c1*l*(4*(t-.5f)*(t-.5f))+fabsf(k)*hw*(.18f+.25f*tw*(t-.5f)));};
+#ifdef ROUTE
+vector<P2> litterPts;   // 地上的落葉在哪裡（滑過時帶起）
+#endif
+void flatLeaf(V o,V d,V up,float l,float w,M m,u32 seed){
+#ifdef ROUTE
+ if(cur==0)litterPts.push_back({o.x,o.z});
+#endif
+ Seed sd(seed);d=norm(d-up*dot(d,up));V s=norm(cross(d,up));const int N=9;float c1=rnd(.02f,.10f),c2=rnd(-.25f,.25f),tw=rnd(-.5f,.5f);auto P=[&](float t,float k){float hw=w*.5f*powf(sinf(PI*powf(t,.82f)),.72f);float e=k*hw;return o+d*(l*(t-.5f))+s*(e+w*.10f*sinf(t*5+c2*9))+up*(.003f+c1*l*(4*(t-.5f)*(t-.5f))+fabsf(k)*hw*(.18f+.25f*tw*(t-.5f)));};
  for(int i=0;i<N;i++)for(int j=-2;j<2;j++){float a=i/float(N),b=(i+1.f)/N,u=j*.5f,v=(j+1)*.5f;V p=P(a,u),q=P(b,u),r=P(b,v),t=P(a,v);V n=norm(cross(q-p,t-p)+cross(r-q,p-q)*.0f);if(dot(n,up)<0)n=-n;if(!(dot(n,n)>.5f))n=up;auto V_=[&](V x,float k,float y){return Vertex{x,k,n,y};};triangle(V_(p,u,a),V_(q,u,b),V_(r,v,b),m);triangle(V_(p,u,a),V_(r,v,b),V_(t,v,a),m);}
  rod(P(0,0),P(0,0)-d*(l*.22f)+up*.002f,.0012f,m,4,-1,false);}
 // 地面汙漬：半透明不規則斑塊（data/stains.txt：種類 x z 半徑x 半徑z 角度 顏色 濃度）

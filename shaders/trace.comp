@@ -1,6 +1,14 @@
 #version 460
 #include "common.glsl"
+#ifdef ROUTE
+struct Hit{float t;vec3 p,n,g,o;vec2 uv;uint m,seed;uint dyn,sk;vec2 bc;};   // dyn 會動的實例編號＋1、sk 蒙皮角點＋1
+#define MASKS 21u
+#define MASKB 23u
+#else
 struct Hit{float t;vec3 p,n,g,o;vec2 uv;uint m,seed;};   // o 物體座標
+#define MASKS 5u
+#define MASKB 7u
+#endif
 #include "surf.glsl"
 vec3 vtx(uint i){i*=3u;return vec3(vp[i],vp[i+1u],vp[i+2u]);}
 // isnan 會被最佳化拿掉，改查指數位元
@@ -13,12 +21,16 @@ bool trace(vec3 o,vec3 d,float tmin,float tmax,uint mask,out Hit h){
  vec3 A=vtx(i*3u),B=vtx(i*3u+1u),C=vtx(i*3u+2u);float a=1.-b.x-b.y;Attr s=at[i];
  h.o=A*a+B*b.x+C*b.y;h.p=W*vec4(h.o,1);h.n=normalize(mat3(W)*(octD(s.n[0])*a+octD(s.n[1])*b.x+octD(s.n[2])*b.y));h.g=normalize(mat3(W)*cross(B-A,C-A));
  if(dot(h.g,d)>0.)h.g=-h.g;if(dot(h.n,h.g)<0.)h.n=-h.n;
- h.uv=vec2(s.uv[0],s.uv[1])*a+vec2(s.uv[2],s.uv[3])*b.x+vec2(s.uv[4],s.uv[5])*b.y;h.m=s.mat;h.seed=r.seed;return true;
+ h.uv=vec2(s.uv[0],s.uv[1])*a+vec2(s.uv[2],s.uv[3])*b.x+vec2(s.uv[4],s.uv[5])*b.y;h.m=s.mat;h.seed=r.seed;
+#ifdef ROUTE
+ h.dyn=r.pad0;h.bc=b;h.sk=r.pad1==0u?0u:r.pad1+(i-r.tri)*3u;
+#endif
+ return true;
 }
 // 太陽可見度：不透明物直接擋掉；玻璃依材質透過率衰減
 vec3 shadow(vec3 o,vec3 d){
  if((pc.flags&8)!=0)return vec3(1);   // 量測用：不投影
- rayQueryEXT q;rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,(pc.flags&4)!=0?1u:5u,o,1e-3,d,400.);while(rayQueryProceedEXT(q)){}
+ rayQueryEXT q;rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,(pc.flags&4)!=0?1u:MASKS,o,1e-3,d,400.);while(rayQueryProceedEXT(q)){}
  if(rayQueryGetIntersectionTypeEXT(q,true)!=gl_RayQueryCommittedIntersectionNoneEXT)return vec3(0);
  vec3 T=vec3(1);float t=0.;
  for(int k=0;k<3;k++){Hit h;if(!trace(o+d*t,d,1e-3,60.,2u,h))break;vec4 g=glassAt(h);T*=g.rgb*(1.-g.a);t+=h.t+1e-3;if(max(T.x,max(T.y,T.z))<.01)break;}
@@ -32,6 +44,9 @@ void main(){
  ivec2 p=coord();if(p.x>=pc.w||p.y>=pc.h||p.y>=pc.y0+96)return;
  int k=idx(p);state=hash(uint(k)*1973u+uint(pc.sample0)*9277u+uint(pc.frame)*26699u+1u);bool live=(pc.flags&1)!=0;
  vec3 sum=vec3(0),asum=vec3(0),ssum=vec3(0);vec4 nd=vec4(0);float ng=0.,ns=0.,sl=0.;
+#ifdef ROUTE
+ vec4 mv=vec4(0);float mt=1e9;
+#endif
  uint pk=hash(uint(k)*2654435761u+uint(pc.frame)*7919u);vec3 cp=vec3(pk&1023u,(pk>>10)&1023u,(pk>>20)&1023u)/1024.;
  float R=float(pc.w)/1080.;
  for(int s=0;s<pc.spp;s++){
@@ -41,10 +56,18 @@ void main(){
   vec3 d=normalize(pc.rt.xyz*u.x-pc.up.xyz*u.y-pc.back.xyz);d=normalize(d+cross(pc.dy.xyz,d)*t);vec3 o=pc.eye.xyz+pc.dx.xyz*t;
   vec3 thr=vec3(1),L=vec3(0),pa=vec3(1);bool direct=true,isSky=false;float sun1=0.;vec3 L0=vec3(0);int gl=0;float path=0.;bool lost=false;vec3 fp=vec3(0);float tw=1.;
   for(int b=0;b<5;b++){
-   Hit h;if(!trace(o,d,1e-4,2000.,b==0?15u:7u,h)){
+#ifdef ROUTE
+   Hit h;bool got=trace(o,d,1e-4,2000.,b==0?15u:MASKB,h);for(int k=0;k<5&&got&&b==0&&h.t<.8&&mat[h.m].uv.w>7.7&&mat[h.m].uv.w<7.8;k++)got=trace(o,d,h.t+.002,2000.,15u,h);   // 跟拍鏡頭穿過垂掛的燈串時，貼在鏡頭前的那幾根不畫
+   if(!got){
+#else
+   Hit h;if(!trace(o,d,1e-4,2000.,b==0?15u:MASKB,h)){
+#endif
     if(direct&&b==0){ssum+=skyAt(d)*thr;isSky=true;}   // 直接（或穿過玻璃）看到的天空
     else L+=thr*skyLight(d);
     break;}
+#ifdef ROUTE
+   if(b==0&&gl==0&&h.t<mt){mt=h.t;mv=vec4(0);if(h.dyn>0u){vec3 q=h.o;if(h.sk>0u){uint c=(h.sk-1u)*3u;q=vec3(pp[c],pp[c+1u],pp[c+2u])*(1.-h.bc.x-h.bc.y)+vec3(pp[c+3u],pp[c+4u],pp[c+5u])*h.bc.x+vec3(pp[c+6u],pp[c+7u],pp[c+8u])*h.bc.y;}uint d=32u+(h.dyn-1u)*3u;vec4 w=vec4(q,1);mv=vec4(vec3(dot(dy[d],w),dot(dy[d+1u],w),dot(dy[d+2u],w))-h.p,1);}}
+#endif
    path+=h.t;Material m0=mat[h.m];
    if(int(m0.props.w+.5)==15){ // 可透視玻璃：貼紙不透明處當一般表面，其餘依菲涅耳反射或穿透
     vec4 g=glassAt(h);float c=abs(dot(d,h.g)),F=.045+.955*pow(1.-c,5.);F=min(1.,F*2./(1.+F));
@@ -91,6 +114,9 @@ void main(){
   float mx=max(L.x,max(L.y,L.z)),cap=9.;if(mx>cap)L*=cap/mx;
   if(!bad(L)&&!bad(pa)){sum+=L;asum+=pa;sl+=sun1;ng+=1.;}
  }
+#ifdef ROUTE
+ if(live)mo[k]=mv;
+#endif
  if(pc.sample0==0){px[k].col=vec4(0);px[k].nd=ng>0.?vec4(dot(nd.xyz,nd.xyz)>1e-4?nd.xyz/ng:vec3(0,1,0),nd.w>0.?min(ng/nd.w,8.9e3):8.9e3):vec4(0,0,0,1e4);px[k].alb=vec4(0);px[k].sky=vec4(0);}
  else if(px[k].nd.w>9e3&&ng>0.)px[k].nd=vec4(dot(nd.xyz,nd.xyz)>1e-4?nd.xyz/ng:vec3(0,1,0),nd.w>0.?min(ng/nd.w,8.9e3):8.9e3);
  px[k].col+=vec4(sum,ng);px[k].alb.rgb+=asum;px[k].sky+=vec4(ssum*ctl[33].y,ns);if(live)px[k].alb.w+=sl;

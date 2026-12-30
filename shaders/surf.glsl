@@ -60,6 +60,19 @@ vec4 glassAt(Hit h){ // rgb 透過率、a 不透明度（貼紙、窗貼）
 }
 // 垂直水痕：q.x 沿牆、q.y 高度
 float streak(vec2 q,float f,float seed){float wob=.10*(noise(vec3(q.x*2.3,q.y*.9,seed))-.5);return fbm(vec3((q.x+wob)*f,q.y*f*.055,seed),4);}
+#ifdef ROUTE
+// 全程鋪面圖：沿路線的帶狀地圖，每格 5 公分；每列有自己的 x 起點。格子內容同 groundAt，但切縫編號 16 位元、沒有色調
+const vec4 RC[4]=vec4[](vec4(.312,.320,.332,0),vec4(.292,.296,.304,1),vec4(.197,.204,.216,2),vec4(.405,.42,.445,0));
+vec3 routeAt(uint b,vec2 xz,out ivec2 cls){
+ const float C=.05;int nx=int(gm[b]),nz=int(gm[b+1u]);float z0=uintBitsToFloat(gm[b+2u]);float v=(xz.y-z0)/C-.5,u=xz.x/C-.5;int j=int(floor(v)),iu=int(floor(u));vec2 f=vec2(u-floor(u),v-floor(v));cls=ivec2(0);uint D=b+4u+uint(nz);if(j<0||j>=nz-1)return vec3(.2,.1,1);
+ int i0=iu-int(gm[b+4u+uint(j)]),i1=iu-int(gm[b+5u+uint(j)]);if(min(i0,i1)<0||max(i0,i1)>=nx-1)return vec3(.2,.1,1);uint r0=D+uint(j*nx+i0),r1=D+uint((j+1)*nx+i1);
+ uint T[4]=uint[4](gm[r0],gm[r0+1u],gm[r1],gm[r1+1u]);float w[4]=float[4]((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);int q=0;float bd=9.;for(int k=0;k<4;k++){float a=abs(float(T[k]&1023u)/1023.-.5);if(a<bd){bd=a;q=k;}}
+ int lo=int((T[q]>>10)&7u),hi=int((T[q]>>13)&7u);cls=ivec2(lo,hi);vec3 r=vec3(0,.1,1);
+ for(int k=0;k<4;k++){float d=float(T[k]&1023u)/1023.-.5;int l=int((T[k]>>10)&7u),h=int((T[k]>>13)&7u);if(l!=lo||h!=hi){int me=d>=0.?l:h;d=me==lo?abs(d):me==hi?-abs(d):0.;}r.x+=w[k]*d*.4;}
+ uint J=D+uint(nx*nz);for(int k=0;k<4;k++){uint n=T[k]>>16;if(n==0u)continue;uint s=J+(n-1u)*4u;vec2 a=vec2(uintBitsToFloat(gm[s]),uintBitsToFloat(gm[s+1u])),e=vec2(uintBitsToFloat(gm[s+2u]),uintBitsToFloat(gm[s+3u]))-a,g=xz-a;r.y=min(r.y,length(g-e*clamp(dot(g,e)/dot(e,e),0.,1.)));}
+ return r;
+}
+#endif
 Surf surf(Hit h,vec3 d,float path,bool coarse){
  Material m=mat[h.m];Surf s;s.alb=lin(m.base.rgb);s.rough=m.base.w;s.metal=m.props.x;s.spec=.04;s.trans=0.;s.n=h.n;s.tcol=vec3(1);s.emit=s.alb*m.props.y;
  int ty=int(m.props.w+.5);vec3 p=h.p;float fw=path/pc.eye.w;vec2 w=abs(h.g.y)>.7?p.xz:vec2(abs(h.g.x)>abs(h.g.z)?p.z:p.x,p.y);
@@ -77,6 +90,16 @@ Surf surf(Hit h,vec3 d,float path,bool coarse){
   }else c*=.97;
   if(W>1.)c*=texel(m,(p.xz-vec2(-16.,-56.))/vec2(26.,68.)).rgb*2.;
   s.alb=c;s.rough=.62;s.spec=.03+.02*gl;
+#ifdef ROUTE
+ }else if(ty==22){ // 全程鋪面
+  ivec2 cl;vec3 g=routeAt(uint(P)+uint(Q)*65536u,p.xz,cl);float aa=max(.0012,fw*.5),k=cl.x==cl.y?0.:1.-smoothstep(-aa,aa,g.x+.0014*(noise(p*90.)-.5)),gl;vec4 A=RC[cl.x&3],B=RC[cl.y&3];int c0=k<h3(ivec3(floor(p*4096.)))?0:1;int st_=int((c0==0?A:B).w+.5);vec3 c=mix(A.rgb,B.rgb,k)*max(vec3(.08),1.+(aggregate(p,st_,fw,coarse,s.n,gl)-1.)*(st_==0?.82:st_==1?1.0:1.4));
+  if(!coarse){
+   float big=fbm(vec3(p.xz*.55,3.),4),md=fbm(vec3(p.xz*2.9,9.),4),fine=noise(vec3(p.xz*31.,2.));c*=.84+.22*big+.12*md;c*=1.+.07*(fine-.5);c*=mix(vec3(1),vec3(.84,.83,.81),smoothstep(.58,.76,fbm(vec3(p.xz*1.05,31.),5)));
+   float wd=.0052+.0018*noise(vec3(p.xz*9.,1.)),ln=1.-smoothstep(wd-aa*.7,wd+aa*.9,g.y);c=mix(c,c*.34,ln*min(1.,wd/aa*1.3)*.85);
+   if(cl.x!=cl.y){float bl=1.-smoothstep(.003,.003+aa*1.5,abs(g.x));c=mix(c,c*.42,bl*min(1.,.0045/aa)*.8);}
+  }else c*=.97;
+  s.alb=c;s.rough=.62;s.spec=.03+.02*gl;
+#endif
  }else if(ty==2){ // 洗石子牆：P 石粒反差倍率、Q 水痕強度、U 污漬、W 暖色偏移
   float gl;vec3 c=s.alb*max(vec3(.08),1.+(aggregate(p,W<0.?1:3,fw,coarse,s.n,gl)-1.)*P);W=abs(W);
   if(!coarse){
@@ -103,6 +126,11 @@ Surf surf(Hit h,vec3 d,float path,bool coarse){
   float far=smoothstep(.25,.9,fw/Q);if(!coarse){float j=smoothstep(.001,.0045+fw*.6,min(e.x,e.y));s.alb*=mix(1.+W*(v1-.5)*2.,1.,far*.7);s.alb*=vec3(1.+.10*W*(v2-.5),1.,1.-.10*W*(v2-.5));s.alb*=mix(1.-U,1.,mix(j,1.-.09/min(P,Q)*.1,far));
    float a=streak(w,1.6,m.base.b*9.),big=fbm(vec3(w*.18,m.base.g*8.),4);s.alb*=(.86+.28*big)*(1.-.22*smoothstep(.5,.75,a));}
   s.rough=mix(.45,.85,far);s.spec=.04;
+#ifdef ROUTE
+ }else if(ty==24){ // 滑板手：近看用貼圖；畫素比貼圖格大時改用頂點平均色，貼圖色塊的接縫才不會閃
+  vec4 t=texel(m,h.uv);uint c=h.sk-1u;vec4 v=unpackUnorm4x8(sv[c].c)*(1.-h.bc.x-h.bc.y)+unpackUnorm4x8(sv[c+1u].c)*h.bc.x+unpackUnorm4x8(sv[c+2u].c)*h.bc.y;float far=coarse?1.:smoothstep(m.base.r*1.2,m.base.r*3.6,fw);
+  s.alb=mix(t.rgb,lin(v.rgb),far);s.rough=clamp(mix(t.a,v.a,far),.28,1.);s.spec=.035;
+#endif
  }else if(ty==6){ // 貼圖
   vec4 t=texel(m,h.uv);s.alb*=t.rgb;s.emit=t.rgb*m.props.y;if(!coarse){float g=fbm(p*3.+5.,4);s.alb*=1.-.12*g;}s.spec=.03;
  }else if(ty==7){ // 窗玻璃（不透明）：uv 為 0..1；室內隱約、窗簾、反射。P 亂數、Q 窗簾機率、U 反射率

@@ -22,7 +22,15 @@ const Poly CURB={{-4.30f,-14.93f},{-5.62f,-16.13f},{-6.42f,-16.85f},{-7.2f,-17.5
 float curbX(float z){for(size_t i=1;i<CURB.size();i++)if(z>=CURB[i][1])return ler(CURB[i-1][0],CURB[i][0],sat((CURB[i-1][1]-z)/(CURB[i-1][1]-CURB[i][1])));return -12;}
 float gB(float x,float z){float w=smooth(-14.8f,-16.3f,z);w=sat((-14.8f-z)/1.5f);w=w*w*(3-2*w);return ler(gA(x,z),spl().ev(spl().b,x,z),w);}
 bool low(float x,float z){return z<-14.8f&&x<curbX(z);}
+#ifdef ROUTE   // 走路版另編一支程式；影片版的編譯單元完全不含新路段，浮點結果才會逐位元不變
+#define RT(film,route) route
+float gy0(float x,float z){return low(x,z)?gB(x,z):gA(x,z);}
+#include "terrain.hpp"
+float gy(float x,float z){return z>ZS||z<ZN?routeY(x,z):gy0(x,z);}
+#else
+#define RT(film,route) film
 float gy(float x,float z){return low(x,z)?gB(x,z):gA(x,z);}
+#endif
 bool inside(const Poly&p,float x,float z){bool in=false;for(size_t i=0,j=p.size()-1;i<p.size();j=i++)if((p[i][1]>z)!=(p[j][1]>z)&&x<(p[j][0]-p[i][0])*(z-p[i][1])/(p[j][1]-p[i][1])+p[i][0])in=!in;return in;}
 float segD(float x,float z,P2 a,P2 b){float dx=b[0]-a[0],dz=b[1]-a[1],t=sat(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz+1e-9f));return hypotf(x-a[0]-dx*t,z-a[1]-dz*t);}
 Poly smoothPoly(const Poly&p,int sub,bool closed){vector<V> v;for(auto&q:p)v.push_back({q[0],0,q[1]});if(closed)v.push_back(v[0]);Poly o;for(auto&q:curve(v,sub))o.push_back({q.x,q.z});return o;}
@@ -57,22 +65,29 @@ float roadR(float z){if(WALK&&z>-9)return ler(7.5f,13.75f+.1657f*z,smooth(-9.f,-
 float calm(float x,float z){float s=0,w=0;for(int i=-3;i<=3;i++){float k=1-abs(i)*.22f,X=clamp(x,-17.f,13.f),q=clamp(z+i*2.f,-60.f,60.f);if(WALK&&q>14)X=x>5?max(X,sE(q)+1.f):min(X,sW(q)-1.f);s+=k*gy(X,q);w+=k;}   /* 街面取兩側低處的高度，不取中央坡道 */return s/w;}
 // 走路版東街高程：北端店前 -0.95 m，往南緩升接上廣場
 float eastY(float x,float z){if(z<-26){float r=roadR(z),d=z>-38?x-9.f:segD(x,z,{9.f,-38.f},{roadR(-41.5f),-41.5f}),e=max(0.f,11.8f-x);d=max(0.f,z<-38&&x<r?0.f:min(d,z>-38?d:1e9f));float t=d/max(1e-4f,d+e),a=ler(gA(min(x,r),z)-.03f,-.95f,ler(t,t*t*(3-2*t),.35f)),w=smooth(-26.f,-34.f,z);if(w>=1)return a;float q=smooth(9.0f,11.5f,x)*(1-smooth(-28.f,-12.f,z));return ler(ler(ler(gA(min(x,14.9f),z),calm(x,z),smooth(0,2.5f,x-r))-.03f,-.95f,q),a,w);}   /* 坡道東側：落差攤成一道緩坡 */ float k=smooth(0,2.5f,x-roadR(z)),s=smooth(9.0f,11.5f,x)*(1-smooth(-28.f,-12.f,z));return ler(ler(gA(WALK&&z>14?max(min(x,14.9f),sE(z)+.6f):min(x,14.9f),z),calm(x,z),k)-.03f,-.95f,s);}
+#ifdef ROUTE
+void routeGround(M pave,M road,M asp,const function<float(float,float)>&rw,const function<float(float,float)>&re);
+#endif
 void southGround(M pave,M road,M asp){
  auto R_=[](float x,float z){return sMix(x,z,sR(z));};auto W_=[](float x,float z){return sMix(x,z,sLW(z));};auto E_=[](float x,float z){return sMix(x,z,sLE(z));};
- sheet(10,60,130,24,pave,R_,sW,sE);sheet(10,60,130,20,pave,W_,[](float z){return roadL(z);},sW);sheet(10,60,130,20,pave,E_,sE,[](float z){return roadR(z);});
- auto rw=[](float x,float z){float k=smooth(0,2.5f,roadL(z)-x);return ler(gy(x,z),calm(x,z),k)-.05f*k-.02f*(1-k);};sheet(-62,60,240,24,road,rw,[](float){return -23.f;},[](float z){return roadL(z)+.02f;});
- auto re=eastY;sheet(-41.5f,60,200,30,asp,re,[](float z){return roadR(z)-.02f;},[](float){return 30.f;});
+ sheet(10,RT(60,ZS),RT(130,100),24,pave,R_,sW,sE);sheet(10,RT(60,ZS),RT(130,100),20,pave,W_,[](float z){return roadL(z);},sW);sheet(10,RT(60,ZS),RT(130,100),20,pave,E_,sE,[](float z){return roadR(z);});
+ auto rw=[](float x,float z){float k=smooth(0,2.5f,roadL(z)-x);return ler(gy(x,z),calm(x,z),k)-.05f*k-.02f*(1-k);};sheet(RT(-62,ZN),RT(60,ZS),RT(240,200),24,road,rw,[](float){return -23.f;},[](float z){return roadL(z)+.02f;});
+ auto re=eastY;sheet(-41.5f,RT(60,ZS),RT(200,180),30,asp,re,[](float z){return roadR(z)-.02f;},[](float){return 30.f;});
  auto tw=[&](float x){float m=-9;for(float q=x;q<15.6f;q+=.25f)m=max(m,re(q,-41.4f));return m;};   /* 牆頂只降不升，免得跟著路面起伏 */
  for(float x=roadR(-41.5f)-.1f;x<15.2f;x+=.25f){float a=tw(x),b=tw(x+.25f);M rw_(0x8d8b86,.85f,0,0,0,3,.4f);V n{0,0,-1};quad(vertex({x,a+.10f,-41.62f},n,x,a),vertex({x+.25f,b+.10f,-41.62f},n,x+.25f,b),vertex({x+.25f,-1.75f,-41.62f},n,x+.25f,-1.75f),vertex({x,-1.75f,-41.62f},n,x,-1.75f),rw_);quad(vertex({x,a+.10f,-41.62f},Y,x,0),vertex({x+.25f,b+.10f,-41.62f},Y,x+.25f,0),vertex({x+.25f,b+.10f,-41.40f},Y,x+.25f,.22f),vertex({x,a+.10f,-41.40f},Y,x,.22f),rw_);n=Z;quad(vertex({x,a+.10f,-41.40f},n,x,a),vertex({x+.25f,b+.10f,-41.40f},n,x+.25f,b),vertex({x+.25f,b-.9f,-41.40f},n,x+.25f,b-.9f),vertex({x,a-.9f,-41.40f},n,x,a-.9f),rw_);}   // 坡道與下層街道之間的擋土牆
- auto fw=[](float,float z){return calm(-17,z)-.05f;};sheet(-62,60,60,2,road,fw,[](float){return -160.f;},[](float){return -23.f;});auto fe=[](float,float z){return ler(calm(13,z)-.03f,-.95f,1-smooth(-28.f,-12.f,z));};sheet(-40,60,60,2,asp,fe,[](float){return 30.f;},[](float){return 160.f;});
+ auto fw=[](float,float z){return calm(-17,z)-.05f;};sheet(RT(-62,ZN),RT(60,ZS),RT(60,50),2,road,fw,[](float){return -160.f;},[](float){return -23.f;});auto fe=[](float,float z){return ler(calm(13,z)-.03f,-.95f,1-smooth(-28.f,-12.f,z));};sheet(-40,RT(60,ZS),RT(60,50),2,asp,fe,[](float){return 30.f;},[](float){return 160.f;});
+#ifdef ROUTE
+ routeGround(pave,road,asp,rw,re);
+#else
  M far(0x74777a,.9f,0,0,0,13);auto E=[](float x,float z){return gy(clamp(x,-22.9f,14.9f),clamp(z,-61.9f,9.9f))-.03f;};sheet(-300,-62,2,40,far,E,[](float){return -160.f;},[](float){return 2.4f;});sheet(-300,-40,4,2,far,[](float,float){return -5.2f;},[](float z){return z<-60?2.4f:3.6f;},[](float){return 320.f;});sheet(60,160,2,30,far,[](float x,float z){return x<0?.9f:.6f;},[](float){return -160.f;},[](float){return 160.f;});
+#endif
 }
 void ground(){
  // 低頻明暗與色偏表：13×34 格、每格 2 公尺，值除以 2 存成 sRGB
  Canvas pt(13,34,0xffffff);{ifstream f("data/pavetone.txt");string l;int j=0;while(getline(f,l)){if(l.empty()||l[0]=='#')continue;stringstream q(l);for(int i=0;i<13&&j<34;i++){V v{1,1,1};q>>v.x>>v.y>>v.z;if(WALK&&j>30){float k=(j-30)/3.f;v.x*=ler(1.f,.80f,k);v.y*=ler(1.f,.84f,k);v.z*=ler(1.f,.92f,k);}auto e=[](float a){return powf(clamp(a*.5f,0.f,1.f),1/2.2f);};pt.pix[j*13+i]=u32(color({e(v.x),e(v.y),e(v.z)}));}j++;}if(j!=34)throw runtime_error("缺 data/pavetone.txt");}
  M pave=pt.material(.62f,0,0,0,1,0x9a9a98);M road(0x6a6c6d,.9f,0,0,0,13),far(0x74777a,.9f,0,0,0,13),asp(0x4f5254,.9f,0,0,0,13);
- sheet(-14.8f,10,100,70,pave,gA,[](float z){return roadL(z);},[](float z){return roadR(z);});sheet(-62,-14.8f,190,70,pave,gA,[](float z){return curbX(z);},[](float z){return roadR(z);});
- sheet(-62,-14.8f,150,16,pave,gB,[](float z){return roadL(z);},[](float z){return curbX(z);});
+ sheet(-14.8f,10,100,70,pave,gA,[](float z){return roadL(z);},[](float z){return roadR(z);});sheet(RT(-62,ZN),-14.8f,190,70,pave,gA,[](float z){return curbX(z);},[](float z){return roadR(z);});
+ sheet(RT(-62,ZN),-14.8f,150,16,pave,gB,[](float z){return roadL(z);},[](float z){return curbX(z);});
  if(WALK)southGround(pave,road,M(0x68696a,.9f,0,0,0,13));else{
  sheet(-62,10,120,10,road,[](float x,float z){return gy(x,z)-.02f;},[](float z){return -23.f;},[](float z){return roadL(z)+.02f;});auto D=[](float x,float z){float k=smooth(9.0f,11.5f,x)*(1-smooth(-28.f,-23.f,z));return ler(gA(min(x,14.9f),z)-.03f,-.95f,k);};sheet(-41.5f,10,90,20,asp,D,[](float z){return roadR(z)-.02f;},[](float){return 15.f;});
  // 遠處：樣條外沿延伸

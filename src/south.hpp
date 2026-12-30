@@ -121,8 +121,14 @@ void southWest(){
  // 白色 PEONY 店（a_0330）：低樓、屋頂有扇形棚架
  {const float L=9,y0=.6f;Local l(faceW(42,-15.2f));M w=mt(0xe4e7ea,.75f,4,.35f),rb=mt(0x6e6a5c,.6f),cr=mt(0xd9d2b4,.7f);tb({0,y0-1,-11},{L,y0+7.2f,0},w);for(int f=0;f<2;f++)for(int i=0;i<4;i++)pane(.8f+i*2.05f,y0+.9f+f*3.1f,1.9f+i*2.05f,y0+2.6f+f*3.1f,.02f,K_->gl[(i+f)%6],mt(0xeef0f0,.6f),2,1);signH(5.4f,8.2f,y0+6.1f,.55f,.03f,0xe4e7ea,0xc8a24a,"PEONY",GEO);for(float c:{2.3f,6.5f})for(int i=0;i<13;i++){float a=PI*(i/12.f);rod({c,y0+7.0f,.3f},{c+cosf(a)*2.1f,y0+7.3f+sinf(a)*1.6f,.9f},.03f,rb,5);if(i<12){float b=PI*((i+1)/12.f);face({c+cosf(a)*1.1f,y0+7.2f+sinf(a)*.8f,.6f},{c+cosf(a)*2.1f,y0+7.3f+sinf(a)*1.6f,.9f},{c+cosf(b)*2.1f,y0+7.3f+sinf(b)*1.6f,.9f},{c+cosf(b)*1.1f,y0+7.2f+sinf(b)*.8f,.6f},cr);}}}
  // z>45：推估的公寓街屋；第二排較高的樓
+#ifndef ROUTE
  bldg(-1,42.4f,52,-15.0f,12,.7f,5,3.2f,3.05f,0,0xb8a793,81);bldg(-1,52.2f,60,-14.6f,12,.8f,4,3.1f,3.0f,1,0xa7aba8,82);bldg(-1,60.2f,71,-15.4f,13,.9f,6,3.3f,3.05f,1,0xc4b8a4,83);bldg(-1,71.2f,80,-14.8f,12,.9f,4,3.1f,3.0f,0,0x9b8878,84);bldg(-1,80.2f,92,-15,12,.9f,7,3.3f,3.05f,4,0xbdb6aa,85);
+#endif
+#ifndef ROUTE
  bldg(-1,33,49,-33,15,.5f,14,4,3.1f,3,0xc3a585,86,false,3);bldg(-1,-6,8,-32,13,.0f,8,3.6f,3.1f,0,0xaea698,87,false,0);bldg(-1,14,28,-36,14,.3f,11,3.6f,3.1f,3,0xb7bab8,88,false,3);bldg(-1,56,70,-34,15,.8f,12,3.6f,3.1f,3,0xa3978a,89,false,3);bldg(-1,-30,-16,-37,13,-.6f,7,3.4f,3.1f,1,0xbcb09c,90,false,2);bldg(-1,76,92,-36,15,.9f,10,3.6f,3.1f,3,0xc2bcb0,91,false,3);
+#else
+ bldg(-1,33,49,-33,15,.5f,14,4,3.1f,3,0xc3a585,86,false,3);bldg(-1,-6,8,-32,13,.0f,8,3.6f,3.1f,0,0xaea698,87,false,0);bldg(-1,14,28,-36,14,.3f,11,3.6f,3.1f,3,0xb7bab8,88,false,3);bldg(-1,-30,-16,-37,13,-.6f,7,3.4f,3.1f,1,0xbcb09c,90,false,2);
+#endif
 }
 void southEast(){
  const float y0=-.05f;
@@ -142,17 +148,31 @@ void southEast(){
  // 白牆樓（a_0326、a_0366）：大片素牆、少量窗
  {const float L=16.5f;Local l(faceE(15.7f,17.1f));M w=mt(0xd9dcdc,.85f,4,.45f),wf=mt(0x9aa0a0,.5f);bounds({0,3.35f,0},{L,3.47f,.16f},mt(0xc4c8c8,.85f,4,.5f));bounds({0,y0,0},{L,y0+.30f,.03f},mt(0x9ea3a4,.85f,4,.5f));tb({0,y0-1,-13},{L,13.2f,0},w);Seed sd(111);for(int f=0;f<4;f++)for(float x:{1.6f,5.2f,9.4f,13.2f})if(rnd()<.75f){float y=1.6f+f*3.0f+(f==0?.6f:0);pane(x,y,x+1.5f,y+1.2f,.02f,K_->gl[rng()%6],wf,2,1);bounds({x-.1f,y+1.25f,0},{x+1.6f,y+1.31f,.45f},w);if(rnd()<.5f)inst(K_->ac,{x+2.1f,y,.0f});}bounds({6.5f,y0,-.02f},{8.5f,y0+2.2f,.04f},mt(0x8a8f90,.6f,11,.4f));bounds({12,y0,-.02f},{13.0f,y0+2.1f,.04f},mt(0x6a4a38,.7f));bounds({0,13.2f,-.2f},{L,14.0f,0},w);inst(K_->tank,{5,13.2f,-6});{World n(faceN(15.69f,30.1f));facade(13,y0,4,3.2f,3,2,0xc9ccca,112,false);}{World s(faceS(32.21f,17.1f));facade(13,y0,4,3.2f,3,2,0xc9ccca,113,false);}for(int i=0;i<4;i++)inst(K_->plant,{2.f+i*3.7f,y0,.5f},i*77.f);}
  // 推估：再往南的公寓街屋，與後排較高的樓
+#ifndef ROUTE
  bldg(1,32.6f,42,17.3f,12,.3f,5,3.2f,3.05f,1,0xbfb4a2,121);bldg(1,42.2f,54,17.8f,12,.4f,7,3.3f,3.05f,0,0xa8a49c,122);bldg(1,54.2f,63,17.2f,12,.5f,4,3.1f,3.0f,0,0xb79f8a,123);bldg(1,63.2f,77,17.6f,13,.6f,8,3.4f,3.05f,1,0xc9c4ba,124);bldg(1,77.2f,92,17.2f,12,.6f,5,3.2f,3.0f,4,0x9f9488,125);
+#else
+ bldg(1,32.6f,42,17.3f,12,.3f,5,3.2f,3.05f,1,0xbfb4a2,121);
+#endif
+#ifndef ROUTE
  bldg(1,-14,2,38,15,-.4f,9,3.6f,3.1f,1,0xb9ada0,126,true,2);bldg(1,8,26,37,15,.0f,15,4,3.1f,3,0xd2cdc6,127,false,3);bldg(1,34,52,38,15,.3f,12,4,3.1f,3,0x9a8478,128,false,3);bldg(1,60,78,39,15,.5f,14,4,3.1f,3,0xbcb7ac,129,false,3);
+#else
+ bldg(1,-14,2,38,15,-.4f,9,3.6f,3.1f,1,0xb9ada0,126,true,2);bldg(1,8,26,37,15,.0f,15,4,3.1f,3,0xd2cdc6,127,false,3);bldg(1,34,52,38,15,.3f,12,4,3.1f,3,0x9a8478,128,false,3);
+#endif
  // 公園南端後方的樓（推估，多半被樹遮住）
+#ifndef ROUTE
  {Seed sd(130);const int hs[]={6,11,8,14,7,10};float e=-34;for(int i=0;i<6;i++){float W=rnd(10,14);Local l(wallF(sc(98+rnd(0,7),e+W),-SV));int c=pick({0xb8a793,0xa7aba8,0xc4b8a4,0x9f9488,0xc9c4ba});M w=mt(c,.85f,5,.24f,.08f,.12f,.07f);tb({0,0,-14},{W,4+(hs[i]-1)*3.05f,0},w);facade(W,.9f,hs[i],3.2f,3.05f,i%2?3:1,c,131+i,false);bounds({W*.4f,4+(hs[i]-1)*3.05f,-8},{W*.4f+3,7+(hs[i]-1)*3.05f,-4},w);e+=W+rnd(.5f,3.f);}}
+#endif
  {V c=V{20.43f,0,-27.77f}+SD*10.3f;Local l(wallF(c,SV));const float L=15;M wh=mt(0xeceae4,.7f,4,.3f),pn=mt(0x9a928a,.85f,4,.35f),pd=mt(0x6f6862,.85f,4,.3f),lv=mt(0x6a4a3e,.7f,3,.3f),st=mt(0x4a4d50,.7f,4,.35f),fr=mt(0x3a3d40,.5f);tb({.6f,6.6f,-.9f},{L,31,0},pn);tb({.3f,-1.2f,-.5f},{L,6.6f,-.05f},st);for(int f=0;f<8;f++){float y=6.85f+f*3.2f;bounds({-.1f,y-.32f,-.1f},{L,y+.02f,.18f},wh);if(f==7)break;for(int i=0;i<9;i++)bounds({.25f+i*.22f,y+.02f,.0f},{.33f+i*.22f,y+2.88f,.16f},lv);bounds({2.6f,y+.45f,.0f},{6.2f,y+2.5f,.03f},pd);bounds({2.6f,y+.38f,.0f},{6.2f,y+.45f,.10f},wh);pane(7.4f,y+.8f,8.4f,y+2.3f,.02f,K_->gl[f%6],fr,1,1);pane(10.0f,y+.6f,12.6f,y+2.4f,.02f,K_->gl[(f+2)%6],fr,2,1);}for(int i=0;i<4;i++)pane(.5f+i*3.6f,3.4f,3.5f+i*3.6f,5.9f,.0f,K_->gl[i],fr,3,1,.06f);for(int i=0;i<3;i++)shopBay(.5f+i*4.8f,4.8f+i*4.8f,-.5f,2.9f,i==1?2:0,140+i);signH(.6f,4.7f,2.45f,.6f,.14f,0x9a2a34,0xf4e8e0,"一木食堂");}
  // 街口路燈（a_0362、a_0364）
  {M g=mt(0xb9bfc2,.5f,11,.15f);V p=sc(-2.8f,15.9f);p.y=-.1f;rod(p,p+Y*4.6f,.055f,g,12,.04f);wire({p+Y*4.6f,p+Y*5.0f-SV*.15f,p+Y*5.15f-SV*.7f},.03f,g,6,8);cushion(p+Y*5.15f-SV*1.0f,{.26f,.05f,.09f},.6f,g,20);}
 }
 // 走道扶手：單根圓管、斜立的深色扁鋼柱，端部彎下插地（a_0358、a_0370、a_0378）
 V RAIL_END,RAIL_DIR;   // 單桿欄杆的末端，供雙層欄杆接續
-void southRail(vector<V> p,bool bend0,bool bend1){M st=mt(0xc7c9cb,.22f,10,.12f,0,0,0,1),po=mt(0x3d352f,.55f);auto c=curve(p,8);vector<V> r;auto up=[&](V q,float h){q.y=gA(q.x,q.z)+h;return q;};if(bend0){V t=norm(c[0]-c[1]);t.y=0;r.push_back(up(c[0]+t*.16f,.0f));r.push_back(up(c[0]+t*.13f,.45f));r.push_back(up(c[0]+t*.06f,.84f));}int n=c.size();if(!bend0)r.push_back(up(c[0]-norm(c[1]-c[0])*.12f,.92f));for(auto&q:c)r.push_back(up(q,.92f));if(!bend1){r.push_back(up(c[n-1]+norm(c[n-1]-c[n-2])*.26f,.92f));RAIL_END=r.back();RAIL_DIR=norm(r.back()-r[r.size()-2]);}if(bend1){V t=norm(c[n-1]-c[n-2]);t.y=0;r.push_back(up(c[n-1]+t*.06f,.84f));r.push_back(up(c[n-1]+t*.13f,.45f));r.push_back(up(c[n-1]+t*.16f,.0f));}tube(r,.0225f,st,14);for(V e:{r[0],r.back()})ball(e,{.0225f,.0225f,.0225f},st,14,8);
+void southRail(vector<V> p,bool bend0,bool bend1){M st=mt(0xc7c9cb,.22f,10,.12f,0,0,0,1),po=mt(0x3d352f,.55f);auto c=curve(p,8);vector<V> r;auto up=[&](V q,float h){q.y=gA(q.x,q.z)+h;return q;};if(bend0){V t=norm(c[0]-c[1]);t.y=0;r.push_back(up(c[0]+t*.16f,.0f));r.push_back(up(c[0]+t*.13f,.45f));r.push_back(up(c[0]+t*.06f,.84f));}int n=c.size();if(!bend0)r.push_back(up(c[0]-norm(c[1]-c[0])*.12f,.92f));for(auto&q:c)r.push_back(up(q,.92f));if(!bend1){r.push_back(up(c[n-1]+norm(c[n-1]-c[n-2])*.26f,.92f));RAIL_END=r.back();RAIL_DIR=norm(r.back()-r[r.size()-2]);}if(bend1){V t=norm(c[n-1]-c[n-2]);t.y=0;r.push_back(up(c[n-1]+t*.06f,.84f));r.push_back(up(c[n-1]+t*.13f,.45f));r.push_back(up(c[n-1]+t*.16f,.0f));}
+#ifdef ROUTE
+ {vector<V> g;for(auto&q:c)g.push_back(up(q,.9425f));grindAdd(g,GR_RAIL,true);}
+#endif
+tube(r,.0225f,st,14);for(V e:{r[0],r.back()})ball(e,{.0225f,.0225f,.0225f},st,14,8);
  float acc=.6f;for(int i=1;i<n;i++){acc+=len(c[i]-c[i-1]);if(acc<1.12f)continue;acc=0;V t=norm(c[i]-c[i-1]);t.y=0;V a=up(c[i]-t*.10f,-.02f),b=up(c[i]+t*.06f,.62f),d=up(c[i]+t*.16f,.90f);for(float s:{-.016f,.016f}){V e=cross(t,Y)*s;beam(a+e,b+e,.045f,.010f,po,.001f,t);beam(b+e,d+e,.030f,.010f,po,.001f,t);}}}
 void octPot(V o,float R,u32 seed){Seed sd(seed);o.y=gA(o.x,o.z);M z=mt(0x9aa0a2,.45f,10,.14f,0,0,0,.35f),soil=mt(0x6a4f33,.95f,14);float h=.17f;for(int i=0;i<8;i++){float a=(i+.5f)*PI/4,b=(i+1.5f)*PI/4;V p=o+V{cosf(a)*R,0,sinf(a)*R},q=o+V{cosf(b)*R,0,sinf(b)*R};beam((p+Y*h*.5f),(q+Y*h*.5f),h,.022f,z,.002f,Y);}rod(o,o+Y*.10f,R*.93f,soil,24);rod(o-Y*.02f,o+Y*.006f,R*1.045f,mt(0x5f5342,.95f,14),26);vector<int> g;for(int i=0;i<2;i++)g.push_back(grassTuft({0x8a9a48,0x6f8a3a,0xa09a58},.10f,.004f,40,1440+i,.09f));for(int i=0;i<90;i++){float a=rnd(0,TAU),r=R*.9f*sqrtf(rnd());put(g[i&1],o+V{cosf(a)*r,.10f,sinf(a)*r},Y,rnd(.7f,1.3f),rnd(0,TAU),rng());}int n=5+rng()%4;for(int i=0;i<n;i++){float a=i*TAU/n+rnd(-.3f,.3f);whiteBall(o+V{cosf(a)*R*.62f,.1f,sinf(a)*R*.62f},rnd(.45f,.70f),rng());}}
 // 樹：0 濃綠樟葉、1 黃綠疏冠、2 深綠大葉
@@ -203,8 +223,24 @@ void southPlaza(){
   bounds({1.95f,1.55f,-.03f},{3.7f,3.75f,.0f},fr);pane(2.05f,1.6f,3.6f,3.65f,-.06f,glassM(.2f,.14f),fr,2,1,.06f);
   Canvas c(200,300,0xf2f5f6);int b=0x1f86c2;c.fill(0,246,200,54,b);c.fx.bold=.04f;c.text(12,288,38,"電梯",0xffffff,4);c.text(98,286,22,"Elevator",0xffffff,LATO);for(int s=0;s<2;s++){float x=s?128:72;c.line(x,18,x,74,11,b);float t=s?74:18,k=s?-1:1;c.line(x,t,x-20,t+20*k,10,b);c.line(x,t,x+20,t+20*k,10,b);}for(auto q:{array<float,4>{48,96,152,96},{152,96,152,226},{152,226,48,226},{48,226,48,96}})c.line(q[0],q[1],q[2],q[3],9,b);c.dot2(82,120,9,b);c.line(82,132,82,170,14,b);c.line(76,170,76,210,7,b);c.line(88,170,88,210,7,b);c.dot2(118,140,8,b);c.line(118,150,118,178,8,b);c.line(118,178,136,180,7,b);c.ellipse(118,192,18,18,b);c.ellipse(118,192,11,11,0xf2f5f6);c.art("elev_tower",.95f);M m=c.material(.5f);quadUV({4.52f,4.62f,.79f},{4.52f,4.62f,.03f},{4.52f,5.66f,.03f},{4.52f,5.66f,.79f},m);bounds({4.49f,4.61f,.02f},{4.515f,5.67f,.80f},mt(0xd9dcde,.6f));}
  // 南段花圃、灰牆、撐傘的白色人偶（a_0326–a_0334，簡化）
- {vector<V> w={{3.62f,0,33.05f},{3.82f,0,35},{4.15f,0,39},{4.4f,0,43}};M wl(0xa6a8a7,.8f,0,0,0,3,.8f,.5f,.7f,.6f);for(int i=0;i<3;i++)beam(w[i]+Y*3.0f,w[i+1]+Y*3.0f,3.0f,.28f,wl,.004f,Y);Poly b={{3.85f,33.2f},{4.5f,33.27f},{4.95f,33.5f},{5.3f,34.03f},{6.05f,35.35f},{7.2f,36.88f},{7.72f,37.7f},{7.78f,38.2f},{7.5f,39.6f},{5.6f,41.6f},{4.5f,42.6f},{4.2f,38.f},{3.9f,34.5f}};auto h=[](float,float z){return sR(z)+.06f;};fillPoly(b,h,.2f,soil);scatter(b,yl,900,.8f,1.6f,h,211,.4f);vector<V> rm;for(int i=0;i<11;i++)rm.push_back({b[i][0],sR(b[i][1])+.05f,b[i][1]});wire(rm,.09f,gran,6,8);shrub({{5.3f,0,38.5f},{5.6f,0,40.2f},{5.0f,0,41.6f}},1.1f,.7f,{0xb8663a,0xc98a4a,0x9a3f2a},.05f,.8f,.2f,212,h);
- mascot();for(int i=0;i<34;i++){V p{rnd(4.6f,7.2f),0,rnd(33.5f,40)};if(!inside(b,p.x,p.z))continue;p.y=h(p.x,p.z);rod(p,p+Y*.45f,.004f,mt(0x6a7a4a,.6f),4);for(int k=0;k<8;k++){float a=k*TAU/8;leaf(p+Y*.45f,norm(V{cosf(a),.35f,sinf(a)}),Y,.11f,.05f,lf(0xe6ecf4,.05f,.4f,.5f));}}parkTree({5.72f,0,35.5f},5.0f,1.25f,0,213);}
+ {vector<V> w={{3.62f,0,33.05f},{3.82f,0,35},{4.15f,0,39},{4.4f,0,43}};M wl(0xa6a8a7,.8f,0,0,0,3,.8f,.5f,.7f,.6f);
+#ifndef ROUTE
+ for(int i=0;i<3;i++)beam(w[i]+Y*3.0f,w[i+1]+Y*3.0f,3.0f,.28f,wl,.004f,Y);
+#else
+ {M lo=mt(0x7f8486,.85f,3,.7f),hi=mt(0xa3a5a3,.85f,3,.95f);for(int i=0;i<3;i++){beam(w[i]+Y*3.65f,w[i+1]+Y*3.65f,1.7f,.28f,hi,.004f,Y);beam(w[i]+Y*2.3f,w[i+1]+Y*2.3f,1.0f,.282f,lo,.004f,Y);}}(void)wl;
+#endif
+ Poly b={{3.85f,33.2f},{4.5f,33.27f},{4.95f,33.5f},{5.3f,34.03f},{6.05f,35.35f},{7.2f,36.88f},{7.72f,37.7f},{7.78f,38.2f},{7.5f,39.6f},{5.6f,41.6f},{4.5f,42.6f},{4.2f,38.f},{3.9f,34.5f}};auto h=[](float,float z){return sR(z)+.06f;};fillPoly(b,h,.2f,soil);
+#ifndef ROUTE
+ scatter(b,yl,900,.8f,1.6f,h,211,.4f);
+#endif
+ vector<V> rm;for(int i=0;i<11;i++)rm.push_back({b[i][0],sR(b[i][1])+.05f,b[i][1]});wire(rm,.09f,gran,6,8);
+#ifndef ROUTE
+ shrub({{5.3f,0,38.5f},{5.6f,0,40.2f},{5.0f,0,41.6f}},1.1f,.7f,{0xb8663a,0xc98a4a,0x9a3f2a},.05f,.8f,.2f,212,h);
+ mascot();for(int i=0;i<34;i++){V p{rnd(4.6f,7.2f),0,rnd(33.5f,40)};if(!inside(b,p.x,p.z))continue;p.y=h(p.x,p.z);rod(p,p+Y*.45f,.004f,mt(0x6a7a4a,.6f),4);for(int k=0;k<8;k++){float a=k*TAU/8;leaf(p+Y*.45f,norm(V{cosf(a),.35f,sinf(a)}),Y,.11f,.05f,lf(0xe6ecf4,.05f,.4f,.5f));}}parkTree({5.72f,0,35.5f},5.0f,1.25f,0,213);
+#else
+ mascot();
+#endif
+ }
  // 東側草堤（a_0362–a_0368）：矮坡、白球成排、掌葉大樹
  {vector<WP> w={{12.0f,8.4f,.42f,.3f,.7f,.2f},{12.7f,7.6f,.36f,.2f,.7f,.2f},{13.9f,7.4f,.30f,.15f,.8f,.2f},{14.1f,9.5f,.36f,.15f,.8f,.2f},{13.75f,12.5f,.48f,.15f,.8f,.2f},{13.4f,15.0f,.55f,.15f,.8f,.2f},{12.6f,16.0f,.55f,.2f,.7f,.2f},{11.75f,15.3f,.55f,.3f,.6f,.2f},{11.45f,13.0f,.55f,.35f,.6f,.2f},{11.6f,10.5f,.50f,.35f,.6f,.2f},{12.0f,8.4f,.42f,.3f,.7f,.2f}};Poly p=flare(w,-1,seat,6);Heights h;for(auto&q:dense(w,4))h.k.push_back({q.x,q.top-.04f,q.z});h.k.push_back({12.7f,.66f,12});fillPoly(insetP(w,-1,.06f),h,.08f,soil);scatter(p,tf,6200,.8f,1.6f,h,221);Seed sd(222);for(int i=0;i<64;i++){float t=i/63.f,z=ler(7.9f,15.3f,t);V o{ler(13.7f,12.95f,t)+rnd(-.22f,.22f),0,z+rnd(-.1f,.1f)};if(!inside(p,o.x,o.z))continue;o.y=h(o.x,o.z);whiteBall(o,rnd(.35f,.55f),rng());}parkTree({12.55f,.55f,14.9f},9.4f,3.3f,2,223,{-.6f,0,-.8f});}
  // 變電箱、綠網圍籬、黃黑護角、大榕樹與紅葉灌木（a_0340–a_0348）
@@ -215,9 +251,19 @@ void southPlaza(){
  // 西側街邊的樹池（a_0386–a_0396 交會）
  {const V t[]={{-7.39f,0,-4.46f},{-5.97f,0,-5.50f}};int k=0;for(V o:t){octPot(o,.72f,240+k);o.y=gA(o.x,o.z);parkTree(o,8.6f-k*.7f,2.3f,k==2?1:2,245+k);k++;}}
  // 往南的樹列（推估）：左右錯落，擋住遠處
- {Seed sd(260);const float P[][5]={{-1.5f,34,9.5f,3.1f,0},{-4.6f,40,10,3.3f,0},{1.0f,45.5f,9.6f,3.2f,2},{6.8f,47.5f,8.8f,3.0f,1},{12.6f,44,9.2f,3.1f,0},{-3.8f,51,10.4f,3.4f,0},{3.4f,54,10,3.4f,0},{9.4f,54.5f,10.6f,3.4f,2},{14.2f,52,9,3,0},{-1,60,11,3.6f,0},{6,62,11,3.6f,0},{12.5f,62,11,3.6f,0},{17,58,10,3.2f,0},{-6,66,11,3.6f,0},{2.5f,70,12,3.8f,0},{10,71,12,3.8f,0},{18,70,11,3.6f,0}};int k=0;for(auto&q:P){parkTree({q[0],1.0f,q[1]},q[2],q[3],int(q[4]),261+k);k++;}
+ {Seed sd(260);const float P[][5]={{-1.5f,34,9.5f,3.1f,0},{-4.6f,40,10,3.3f,0},{1.0f,45.5f,9.6f,3.2f,2},{6.8f,47.5f,8.8f,3.0f,1},{12.6f,44,9.2f,3.1f,0},{-3.8f,51,10.4f,3.4f,0},{3.4f,54,10,3.4f,0},{9.4f,54.5f,10.6f,3.4f,2},{14.2f,52,9,3,0},{-1,60,11,3.6f,0},{6,62,11,3.6f,0},{12.5f,62,11,3.6f,0},{17,58,10,3.2f,0},{-6,66,11,3.6f,0},{2.5f,70,12,3.8f,0},{10,71,12,3.8f,0},{18,70,11,3.6f,0}};int k=0;for(auto&q:P){
+#ifdef ROUTE
+  if(q[1]>42||q[0]<0)continue;
+#endif
+  parkTree({q[0],1.0f,q[1]},q[2],q[3],int(q[4]),261+k);k++;}
+#ifndef ROUTE
   vector<int> dk;for(int i=0;i<3;i++)dk.push_back(sprigBroad(0x26401c,0x3d5c2a,.13f,.065f,24,.55f,1510+i));M core=mt(0x0d120b,1),bk=mt(0x43352d,.95f,9,.5f,.2f);for(int i=0;i<13;i++){V o{-9+i*2.9f+rnd(-.6f,.6f),1,79+rnd(-2.5f,2.5f)};leafLobe(o+Y*rnd(5.5f,7.5f),{3.0f,rnd(3.4f,4.6f),3.0f},420,dk,1.6f,core);wire({o-Y,o+Y*2.5f,o+Y*5},.2f,bk,4,8,.12f);}
+#else
+  }
+#endif
+#ifndef ROUTE
   shrub({{-3.5f,0,47},{4,0,48.6f},{13,0,47.6f}},1.4f,1.0f,{0x3f6428,0x5b7c30,0x33561f},.05f,.7f,.7f,280,[](float,float){return 1.9f;});}
+#endif
  // 三角旗、串燈、方塊燈箱（a_0370–a_0394 交會）
  bunting({1.0f,3.6f,8.1f},{-9.6f,3.4f,-4.6f},.35f,301);bunting({1.0f,3.3f,8.1f},{-14.2f,3.9f,4.0f},.55f,302);bunting({-1.7f,3.5f,13.5f},{-14.0f,4.2f,11.0f},.45f,303);bunting({-.45f,3.4f,17.5f},{1.0f,3.7f,8.1f},.4f,304);bunting({-.45f,3.7f,17.5f},{-13.8f,4.1f,16.0f},.5f,305);bunting({9.75f,3.1f,8.7f},{12.5f,3.2f,14.9f},.25f,306);bunting({12.5f,3.2f,14.9f},{16.6f,3.0f,5.0f},.35f,307);bunting({9.75f,3.0f,8.7f},{16.2f,3.1f,-2.0f},.45f,308);
  stringLight({1.0f,5.4f,8.1f},{-9.6f,5.6f,-4.6f},.35f,311);stringLight({1.0f,5.7f,8.1f},{5.0f,5.0f,1.6f},.2f,312);stringLight({1.0f,5.9f,8.1f},{-4.4f,5.8f,6.4f},.15f,313);stringLight({-2.6f,5.2f,5.9f},{-13.8f,6.2f,-3},.4f,314);stringLight({9.75f,5.2f,8.7f},{1.0f,5.6f,8.1f},.4f,315);stringLight({5.0f,5.2f,1.6f},{-9.6f,5.9f,-4.6f},.5f,316);
@@ -226,14 +272,14 @@ void southPlaza(){
 // 街道標線：西街邊線與機車格、東街邊線與人行道
 void southStreet(){M wh=mt(0xc6c8c8,.8f,16,.72f),ye=mt(0xc7a552,.8f,16,.70f),kb=mt(0x9a9b9a,.85f,3,.4f),wk=mt(0x8b8883,.85f,5,.30f,.30f,.05f,.06f);auto on=[&](float x,float z){return calm(x,z)-.05f+.013f;};
  auto line=[&](auto fx,float z0,float z1,float w,M m,float dash=0){for(float z=z0;z<z1;z+=.5f){if(dash>0&&fmodf(z+200,dash*2)>dash)continue;float a=z,b=z+.5f,x0=fx(a),x1=fx(b);face({x0-w,on(x0,a),a},{x0+w,on(x0,a),a},{x1+w,on(x1,b),b},{x1-w,on(x1,b),b},m);}};
- line([](float z){return roadL(z)-2.6f;},-14,58,.06f,wh);line([](float z){return sc(z,-14.0f).x+.35f+(z-sc(z,-14).z)*.1657f;},-12,58,.05f,ye);
+ line([](float z){return roadL(z)-2.6f;},-14,RT(58,46),.06f,wh);line([](float z){return sc(z,-14.0f).x+.35f+(z-sc(z,-14).z)*.1657f;},-12,RT(58,46),.05f,ye);
  // 路緣石：鋪面與柏油交界
- for(float z=-15;z<58;z+=1){float a=z,b=z+1;V p{roadL(a),0,a},q{roadL(b),0,b};p.y=gy(p.x+.05f,a)-.10f*(1-smooth(-15,-12,a));q.y=gy(q.x+.05f,b)-.10f*(1-smooth(-15,-12,b));beam(p-Y*.03f,q-Y*.03f,.14f,.16f,kb,.01f,Y);if(z<-3)continue;V r{roadR(a),0,a},s{roadR(b),0,b};r.y=gy(r.x-.05f,a);s.y=gy(s.x-.05f,b);beam(r-Y*.03f,s-Y*.03f,.14f,.16f,kb,.01f,Y);}
+ for(float z=-15;z<RT(58,46);z+=1){float a=z,b=z+1;V p{roadL(a),0,a},q{roadL(b),0,b};p.y=gy(p.x+.05f,a)-.10f*(1-smooth(-15,-12,a));q.y=gy(q.x+.05f,b)-.10f*(1-smooth(-15,-12,b));beam(p-Y*.03f,q-Y*.03f,.14f,.16f,kb,.01f,Y);if(z<-3)continue;V r{roadR(a),0,a},s{roadR(b),0,b};r.y=gy(r.x-.05f,a);s.y=gy(s.x-.05f,b);beam(r-Y*.03f,s-Y*.03f,.14f,.16f,kb,.01f,Y);}
  // 東街：樓前窄人行道與白邊線
- for(float d=-.5f;d<92;d+=2){V a=sc(d,15.75f),b=sc(d+2,15.75f),c=sc(d+2,17.15f),e=sc(d,17.15f);for(V*p:{&a,&b,&c,&e})p->y=calm(13,p->z)+.03f;quadM(a,b,c,e,wk,d,0,d+2,1.4f);beam(a+Y*-.04f,b+Y*-.04f,.12f,.12f,kb,.01f,Y);}
- for(float d=-3;d<92;d+=1){V a=sc(d,15.35f),b=sc(d+1,15.35f);for(V*p:{&a,&b})p->y=calm(13,p->z)-.025f;V s=SV*.05f;face(a-s,a+s,b+s,b-s,wh);}
+ for(float d=-.5f;d<RT(92,44);d+=2){V a=sc(d,15.75f),b=sc(d+2,15.75f),c=sc(d+2,17.15f),e=sc(d,17.15f);for(V*p:{&a,&b,&c,&e})p->y=calm(13,p->z)+.03f;quadM(a,b,c,e,wk,d,0,d+2,1.4f);beam(a+Y*-.04f,b+Y*-.04f,.12f,.12f,kb,.01f,Y);}
+ for(float d=-3;d<RT(92,44);d+=1){V a=sc(d,15.35f),b=sc(d+1,15.35f);for(V*p:{&a,&b})p->y=calm(13,p->z)-.025f;V s=SV*.05f;face(a-s,a+s,b+s,b-s,wh);}
  // 西街：樓前人行道
- for(float d=-17;d<92;d+=2){V a=sc(d,-13.35f),b=sc(d+2,-13.35f),c=sc(d+2,-14.9f),e=sc(d,-14.9f);for(V*p:{&a,&b,&c,&e})p->y=calm(-17,p->z)+.02f;quadM(b,a,e,c,wk,d,0,d+2,1.5f);beam(a-Y*.04f,b-Y*.04f,.12f,.12f,kb,.01f,Y);}
+ for(float d=-17;d<RT(92,44);d+=2){V a=sc(d,-13.35f),b=sc(d+2,-13.35f),c=sc(d+2,-14.9f),e=sc(d,-14.9f);for(V*p:{&a,&b,&c,&e})p->y=calm(-17,p->z)+.02f;quadM(b,a,e,c,wk,d,0,d+2,1.5f);beam(a-Y*.04f,b-Y*.04f,.12f,.12f,kb,.01f,Y);}
  // 東街北段：店前人行道、路緣、樹穴、白邊線（位置依 75、100 格的樹列與店面，鋪面樣式為推估）
  {M tl=mt(0x98928a,.85f,5,.30f,.30f,.06f,.08f),so=mt(0x4a3d30,.95f,14,.4f);auto xe=[](float z){return z<-17.3f?min(24.6f,20.43f+(z+27.77f)*.1657f+.25f):16.9f;};auto P=[&](float x,float z,float h){return V{x,eastY(x,z)+h,z};};
   for(float z=-27.6f;z<-6.f;z+=.6f){float a=z,b=min(z+.6f,-6.f);int n=6;for(int i=0;i<n;i++){float x0=ler(13.7f,xe(a),i/float(n)),x1=ler(13.7f,xe(a),(i+1)/float(n));V p=P(x0,a,.10f),q=P(x1,a,.10f),r=P(x1,b,.10f),t=P(x0,b,.10f);quadM(p,t,r,q,tl,x0,a,x1,b);}beam(P(13.63f,a,.03f),P(13.63f,b,.03f),.15f,.16f,kb,.01f,Y);if(xe(a)<17)beam(P(16.95f,a,.03f),P(16.95f,b,.03f),.12f,.16f,kb,.01f,Y);V u=P(13.25f,a,.012f),v=P(13.25f,b,.012f);face(u-X*.05f,v-X*.05f,v+X*.05f,u+X*.05f,wh);}
@@ -248,7 +294,17 @@ void southStreet(){M wh=mt(0xc6c8c8,.8f,16,.72f),ye=mt(0xc7a552,.8f,16,.70f),kb=
 void northFill(){
  auto row=[&](V o,V r,float L,float dep,float y0,int nf,float f1,float fh,int st,int wall,u32 seed){World w(wallF(o,r));M m=mt(wall,.88f,4,.6f);float H=f1+(nf-1)*fh;tb({0,y0-1,-dep},{L,y0+H,0},m);facade(L,y0,nf,f1,fh,st,wall,seed,false);bounds({0,y0+H-.02f,-.18f},{L,y0+H+.9f,0},m);bounds({L-.18f,y0+H-.02f,-dep},{L,y0+H+.9f,0},m);bounds({0,y0+H-.02f,-dep},{.18f,y0+H+.9f,0},m);bounds({L*.5f,y0+H,-dep*.8f},{L*.5f+2.8f,y0+H+2.6f,-dep*.8f+3.f},m);inst(K_->tank,{L*.3f,y0+H,-dep*.5f});};
  row({-36.4f,0,-35.6f},{.309f,0,-.951f},13,9,-1.6f,4,3.4f,3.1f,1,0xcfc7b8,901);
+#ifndef ROUTE
  row({-4,0,-97.5f},{1,0,-.12f},15,11,-5.2f,5,3.6f,3.1f,1,0xc9beaa,902);row({11.2f,0,-99.4f},{1,0,-.12f},13,11,-5.2f,4,3.6f,3.2f,3,0xb7bab8,903);row({24.4f,0,-101.f},{1,0,-.12f},16,11,-5.2f,6,3.6f,3.1f,1,0xbfae98,904);
+#endif
+#ifndef ROUTE
  const float T[][4]={{1.5f,-86,9.5f,3.0f},{7.2f,-87.5f,8.8f,2.8f},{12.6f,-86.6f,9.8f,3.1f},{18.4f,-89,9.2f,3.0f},{24,-90,9.6f,3.0f}};int k=0;for(auto&t:T)parkTree({t[0],-5.2f,t[1]},t[2],t[3],k==2?2:0,910+k++);
+#endif
 }
-void south(){SOUTH=true;Kit k;K_=&k;northFill();southPlaza();southWest();southEast();southStreet();SOUTH=false;}
+void south(){SOUTH=true;
+#ifdef ROUTE
+ K_=new Kit;   // 北段還要用
+#else
+ Kit k;K_=&k;
+#endif
+ northFill();southPlaza();southWest();southEast();southStreet();SOUTH=false;}
