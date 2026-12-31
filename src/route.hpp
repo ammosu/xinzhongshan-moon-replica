@@ -2,7 +2,10 @@
 // 全程路線（走路版才加入）：地面鋪設與各路段。共用構件在 route_lib.hpp，南北段造型在 route_s.hpp、route_n.hpp
 #include "route_lib.hpp"
 #include "react.hpp"
+#include "doll.hpp"
+#include "fix2.hpp"
 #include "route_s.hpp"
+#include "gifts.hpp"
 #include "route_n.hpp"
 // 台階等處把底下的地形壓低，免得從踏面穿出
 float underLift(float x,float z,float y){const float b=y;for(int i:liftsAt(z)){auto&l=lifts[i];if(x>l.a&&x<l.c&&z>l.b&&z<l.d){float h=l.at(x,z);if(!(l.soft&&h<b+.02f)&&inside(l.p,x,z))y=min(y,h-l.dip);}}return y;}
@@ -29,7 +32,8 @@ void groundMesh(float x0,float x1,float z0,float z1,float c,M m,const function<f
   if(nr){int a=0;for(int u=0;u<=5;u++)for(int v=0;v<=5;v++)a+=up(X+u*c/5,Z+v*c/5);if(a==36)continue;nr=a>0;}   // 整格都在台階底下：不用畫
   if(!nr){int k=j*(nx+1)+i;quad(Vx(X,Z,H[k],.25f),Vx(X,Z+c,H[k+nx+1],.25f),Vx(X+c,Z+c,H[k+nx+2],.25f),Vx(X+c,Z,H[k+1],.25f),m);continue;}
   const int S=12;const float d=c/S;float h[S+1][S+1];bool w[S+1][S+1];for(int v=0;v<=S;v++)for(int u=0;u<=S;u++){h[v][u]=f(X+u*d,Z+v*d);w[v][u]=up(X+u*d,Z+v*d);}
-  V n=Vx(X,Z,0,.5f).n;(void)n;for(int v=0;v<S;v++)for(int u=0;u<S;u++){if(w[v][u]&&w[v+1][u]&&w[v][u+1]&&w[v+1][u+1])continue;auto P=[&](int u,int v){float y=h[v][u];if(w[v][u])for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){int q=v+a,r=u+b;if(q>=0&&r>=0&&q<=S&&r<=S&&!w[q][r]){y=h[q][r];a=b=2;}}return Vertex{{X+u*d,y,Z+v*d},X+u*d,Y,Z+v*d};};quad(P(u,v),P(u,v+1),P(u+1,v+1),P(u+1,v),m);}}}
+  V n=Vx(X,Z,0,.5f).n;(void)n;for(int v=0;v<S;v++)for(int u=0;u<S;u++){if(w[v][u]&&w[v+1][u]&&w[v][u+1]&&w[v+1][u+1])continue;auto P=[&](int u,int v){float y=h[v][u],px=X+u*d,pz=Z+v*d;if(w[v][u])for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){int q=v+a,r=u+b;if(q>=0&&r>=0&&q<=S&&r<=S&&!w[q][r]){y=h[q][r];float lo=0,hi=1;for(int t=0;t<5;t++){float m=(lo+hi)*.5f;(up(X+(u+b*m)*d,Z+(v+a*m)*d)?lo:hi)=m;}lo=max(0.f,lo-.2f);px+=b*lo*d;pz+=a*lo*d;a=b=2;}}return Vertex{{px,y,pz},px,Y,pz};};   // 跨界的頂點貼到邊線內側一公分，邊緣才不會成鋸齒
+  quad(P(u,v),P(u,v+1),P(u+1,v+1),P(u+1,v),m);}}}
 void routeGround(M pave,M road,M asp,const function<float(float,float)>&rw,const function<float(float,float)>&re){
  static function<float(float,float)> RW,RE;RW=rw;RE=re;
  // 接縫處沿用既有場景那一側的高度（街道與鋪面各自的函式），5 公尺內過渡到實測地形
@@ -47,4 +51,4 @@ void routeGround(M pave,M road,M asp,const function<float(float,float)>&rw,const
 void skylineR(){Seed sd(9100);const vector<P2> L={{150,120},{168,205},{160,262},{90,292},{0,300},{-90,284},{-150,236},{-138,170},{-120,110}},N={{128,-110},{112,-180},{104,-250},{118,-330},{96,-398},{20,-432},{-70,-440},{-150,-420},{-186,-340},{-172,-268},{-150,-190},{-136,-120}};const int cs[]={0xa9a294,0x9b8b78,0xb7b1a4,0x8f8a80,0xa3a8aa,0x9c8478,0xc2bcae};
  auto blk=[&](V a,V b,float H,float D,int col){V r=norm(b-a),n=cross(r,Y);float L=len(b-a);World l(F{a,r,Y,n});M w=mt(col,.85f,20,.4f),d=mt(mul(col,.5f),.4f,20),g=mt(0x55646e,.25f,7,.3f,.1f,.1f,0);(void)d;bounds({0,-12,-D},{L,H,0},w);int nf=H/3.3f,nb=max(2,int(L/3.6f));for(int f=0;f<nf;f++)for(int i=0;i<nb;i++){if(rnd()<.10f)continue;float x=(i+.5f)*L/nb,y=.9f+f*3.3f;bounds({x-1.0f,y,0},{x+1.0f,y+1.5f,.04f},g);}for(int f=1;f<nf;f+=1)bounds({0,f*3.3f-.25f,0},{L,f*3.3f-.05f,.12f},mt(mul(col,.8f),.8f,20));bounds({L*.3f,H,-D*.7f},{L*.55f,H+3,-D*.3f},w);};
  for(auto*P:{&L,&N}){float base=P==&L?2.f:-5.f;for(size_t i=0;i+1<P->size();i++){V a{(*P)[i][0],base,(*P)[i][1]},b{(*P)[i+1][0],base,(*P)[i+1][1]},c{P==&L?10.f:-25.f,0,P==&L?170.f:-250.f};float len_=len(b-a);V t=norm(b-a);for(float s=0;s<len_;){float W=rnd(15,27);V p=a+t*s,q=a+t*min(len_,s+W);V in=norm(V{c.x-p.x,0,c.z-p.z});V off=in*rnd(-6,6);p=p+off;q=q+off;if(dot(cross(norm(q-p),Y),in)<0)swap(p,q);blk(p,q,rnd()<.25f?rnd(34,52):rnd(14,32),14,cs[rng()%7]);s+=W+rnd(0,2.5f);}}}}
-void route(){routeSouth();routeNorth();lateGround()();skylineR();}
+void route(){routeSouth();routeNorth();lateGround()();dressBeds();skylineR();for(auto&i:insts)for(int c=0;c<4;c++)if(i.part==K_->sc4[c]){i.part=scooterPart(c);break;}}

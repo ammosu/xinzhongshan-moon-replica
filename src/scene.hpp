@@ -7,6 +7,9 @@
 #endif
 #include "walls.hpp"
 #include "kit.hpp"
+#ifdef ROUTE
+#include "model.hpp"
+#endif
 #include "exit.hpp"
 #include "city.hpp"
 #include "plants.hpp"

@@ -11,8 +11,13 @@ const Spline& spl(){static Spline s;return s;}
 bool WALK=false;
 const V SD{.16347f,0,.98655f},SV{.98655f,0,-.16347f};   // 兩旁樓房共同的方向：SD 沿街往南、SV 垂直街道往東
 V sc(float d,float e,float y=0){return SD*d+SV*e+Y*y;}
+#ifdef ROUTE   // 走路版：z 24–46 依全程鏡頭眼高（1.55–1.6）抬高 10–20 公分；坡道盡頭的走道一直寬到水泥塊前的長椅（x=.72），後面是同高的花台
+float sR(float z){return lut({{10,.17f},{12,.31f},{14,.48f},{16,.66f},{18,.83f},{20,.97f},{22,1.11f},{24,1.30f},{25,1.41f},{26,1.53f},{27,1.63f},{28,1.73f},{29,1.80f},{30,1.85f},{31,1.93f},{32,1.97f},{34,2.02f},{36,2.07f},{40,2.10f},{46,2.12f},{60,2.13f}},z);}
+float sW(float z){return lut({{10,3.3f},{19.4f,3.0f},{20.4f,.35f},{22,.75f},{24,1.2f},{26.5f,2.0f},{29,3.0f},{31.5f,3.3f},{41.5f,4.17f},{41.6f,-1.5f},{60,-1.5f}},z);}
+#else
 float sR(float z){return lut({{10,.17f},{12,.31f},{14,.48f},{16,.66f},{18,.83f},{20,.97f},{22,1.10f},{24,1.28f},{26,1.47f},{28,1.57f},{30,1.68f},{32,1.78f},{34,1.85f},{38,1.89f},{60,1.95f}},z);}  // 中央走道
 float sW(float z){return lut({{10,3.3f},{19.4f,3.0f},{20.4f,.35f},{22,.75f},{24,1.2f},{26.5f,2.0f},{29,3.0f},{31.5f,3.3f},{43,4.3f},{60,5}},z);}   // 走道西緣、東緣
+#endif
 float sE(float z){return lut({{10,6.6f},{11,6.75f},{14,7.2f},{19,7.75f},{23,8.05f},{27,9.3f},{31,10.7f},{35,12.1f},{39,13.4f},{44,14.0f},{60,14.2f}},z);}
 float sLE(float z){return lut({{10,.22f},{14,.36f},{24,.45f},{30,.5f},{60,.6f}},z);}float sLW(float z){return lut({{10,.20f},{14,.33f},{20,.42f},{30,.6f},{60,.9f}},z);}
 float sMix(float x,float z,float h){float t=smooth(7.5f,10.5f,z);return ler(spl().ev(spl().a,x,min(z,9.9f)),h,t);}
@@ -40,7 +45,7 @@ const Paving& paving(){static Paving P;static bool ok=false;if(!ok){ok=true;ifst
 vector<u32> groundMap;
 // 每格 2 公分：到最近石料分界的有號距離（10 位元，±10 公分）、兩側石料編號（各 3 位元）、最近切縫線段編號（10 位元）、色調（6 位元）
 void buildGroundMap(){
- const float x0=-14.5f,z0=-57,c=.02f;const int nx=WALK?1500:1300,nz=WALK?5100:3350;groundMap.assign(4+size_t(nx)*nz,0);memcpy(&groundMap[0],&x0,4);memcpy(&groundMap[1],&z0,4);groundMap[2]=nx;groundMap[3]=nz;auto&P=paving();
+ const float x0=-14.5f,z0=-57,c=.02f;const int nx=WALK?1500:1300,nz=WALK?RT(5100,5160):3350;groundMap.assign(4+size_t(nx)*nz,0);memcpy(&groundMap[0],&x0,4);memcpy(&groundMap[1],&z0,4);groundMap[2]=nx;groundMap[3]=nz;auto&P=paving();
  struct Box{float a,b,c,d;};auto bb=[](const Poly&p){Box q{1e9,1e9,-1e9,-1e9};for(auto&v:p){q.a=min(q.a,v[0]);q.b=min(q.b,v[1]);q.c=max(q.c,v[0]);q.d=max(q.d,v[1]);}return q;};
  vector<Box> bd,bj;for(auto&p:P.area)bd.push_back(bb(p.p));for(auto&p:P.joint)bj.push_back(bb(p));
  auto own=[&](float x,float z,float&tn){int k=0;tn=1;for(size_t q=0;q<P.area.size();q++){auto&b=bd[q];if(x<b.a||x>b.c||z<b.b||z>b.d)continue;if(inside(P.area[q].p,x,z)){k=P.area[q].cls;tn=P.area[q].tone;}}return k;};

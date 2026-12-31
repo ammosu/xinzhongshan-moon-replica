@@ -33,7 +33,8 @@ endfunction()
 app(render_film render film)
 app(render_walk render route)
 app(walk walk route)
-find_package(JPEG REQUIRED)   # 滑板手貼圖
+find_package(JPEG REQUIRED)   # 滑板手與造型物件的貼圖
 target_link_libraries(walk PRIVATE JPEG::JPEG)
+target_link_libraries(render_walk PRIVATE JPEG::JPEG)
 add_executable(render src/launch.cpp)
 add_dependencies(render render_film render_walk)

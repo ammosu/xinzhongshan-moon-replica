@@ -188,7 +188,7 @@ void southPlaza(){
  // 走道兩側：花崗石路緣與東側落差面
  for(auto side:{-1,1})for(float z=10.6f;z<45;z+=.5f){auto fx=[&](float q){return side<0?sW(q):sE(q);};if(side<0&&z>19&&z<33.1f)continue;float a=z,b=z+.5f,xa=fx(a),xb=fx(b),s=side,ya=sMix(xa,a,sR(a)),yb=sMix(xb,b,sR(b)),la=sMix(xa,a,side<0?sLW(a):sLE(a))-.1f,lb=sMix(xb,b,side<0?sLW(b):sLE(b))-.1f;V p0{xa-s*.14f,ya+.035f,a},p1{xb-s*.14f,yb+.035f,b},p2{xb+s*.10f,yb+.035f,b},p3{xa+s*.10f,ya+.035f,a};face(p0,p1,p2,p3,gran);face(p3,p2,{xb+s*.12f,lb,b},{xa+s*.12f,la,a},gran);face(p0,p1,{xb-s*.145f,yb-.03f,b},{xa-s*.145f,ya-.03f,a},gran);}
  southRail({{3.46f,0,10.75f},{3.35f,0,13},{3.22f,0,16},{3.12f,0,19.0f}},true,false);southRail({{6.66f,0,11.15f},{7.06f,0,14},{7.42f,0,17},{7.72f,0,20},{7.85f,0,21.9f}},true,false);railPair({{8.12f,0,22.75f},{8.45f,0,24.0f},{8.93f,0,25.5f},{9.54f,0,27.4f},{10.23f,0,29.3f},{10.84f,0,31.3f},{12.09f,0,34.3f},{12.67f,0,36.4f},{13.45f,0,39.5f}});
- southRail({{1.75f,0,21.2f},{1.75f,0,24},{2.45f,0,26.5f},{3.35f,0,28.8f}},false,false);
+ RT(southRail({{1.75f,0,21.2f},{1.75f,0,24},{2.45f,0,26.5f},{3.35f,0,28.8f}},false,false);,)
  // 指標柱（a_0362–a_0368）
  {V o{7.62f,0,15.1f};o.y=sLE(15);Local l(yaw(-22,o));M m=mt(0x777a7c,.5f,11,.35f,0,0,0,.25f);face({-.19f,0,.10f},{.19f,0,.10f},{.19f,1.98f,.10f},{-.19f,1.82f,.10f},m);face({.19f,0,.10f},{.26f,0,-.10f},{.26f,1.98f,-.10f},{.19f,1.98f,.10f},m);face({-.26f,0,-.10f},{-.19f,0,.10f},{-.19f,1.82f,.10f},{-.26f,1.82f,-.10f},m);face({.26f,0,-.10f},{-.26f,0,-.10f},{-.26f,1.82f,-.10f},{.26f,1.98f,-.10f},m);face({-.19f,1.82f,.10f},{.19f,1.98f,.10f},{.26f,1.98f,-.10f},{-.26f,1.82f,-.10f},m);Canvas c(190,620,0x2f3438);c.fill(0,0,190,96,0x1f86c2);c.fx.bold=.04f;c.text(16,64,40,"線形公園",0xffffff,4);c.fx.bold=.02f;const char*L[]={"中山站","雙連站","電梯","公廁","心中山書街"};for(int i=0;i<5;i++){int y=170+i*66;c.line(18,y-12,38,y-12,3,0xe8ecee);c.line(i&1?18:38,y-12,i&1?26:30,y-18,3,0xe8ecee);c.line(i&1?18:38,y-12,i&1?26:30,y-6,3,0xe8ecee);c.text(54,y,26,L[i],0xe8ecee,3);}for(auto q:{array<int,4>{20,500,150,8},{20,530,110,8},{60,480,8,100},{120,470,8,90}})c.fill(q[0],q[1],q[2],q[3],0x6f7a80);c.dot2(96,520,7,0xd2323a);quadUV({.25f,.52f,-.104f},{-.25f,.52f,-.104f},{-.25f,1.72f,-.104f},{.25f,1.72f,-.104f},c.material(.35f));}
  // 東側大花台：下層坐牆、上層擋牆，頂上草與白球（a_0370–a_0390；北側接影片裡的弧形坐牆，東北段為推估）
@@ -216,31 +216,25 @@ void southPlaza(){
  bounds({2.84f,sLW(19.2f)-.1f,19.04f},{3.26f,sR(19.2f)+.052f,19.42f},gran);   // 路緣與端牆的轉角塊
  // 紅葉花台與電梯前平台（a_0350–a_0358）
  redBed(gran,soil);
- {M bk=mt(0x8a7a66,.9f,9,.2f,.3f);vector<int> pd;for(int i=0;i<4;i++)pd.push_back(padSprig({0x6f8a3c,0x8a9a48,0x5a7a34},.060f,44,.28f,1490+i));V o{-.55f,1.75f,22.4f};tierTree(o,12.2f,{{3.9f,2.2f},{4.4f,3.0f},{5.1f,3.2f},{6.2f,3.0f},{7.4f,2.6f},{8.5f,2.2f},{9.6f,1.7f},{10.6f,1.2f},{11.5f,.7f}},.15f,208,pd,bk,1,1);}
+ {M bk=mt(0x8a7a66,.9f,9,.2f,.3f);vector<int> pd;for(int i=0;i<4;i++)pd.push_back(padSprig({0x6f8a3c,0x8a9a48,0x5a7a34},.060f,44,.28f,1490+i));V o{RT(-.55f,1.80f),RT(1.75f,1.95f),RT(22.4f,22.35f)};tierTree(o,12.2f,{{3.9f,2.2f},{4.4f,3.0f},{5.1f,3.2f},{6.2f,3.0f},{7.4f,2.6f},{8.5f,2.2f},{9.6f,1.7f},{10.6f,1.2f},{11.5f,.7f}},.15f,208,pd,bk,1,1);}
  // 電梯塔（a_0352、a_0354）：深淺兩截清水混凝土、藍白指標、葉形雨棚；朝北的門面為推估
- {const V o=sc(26.7f,-7.6f);Local l(F{o,SV,Y,SD});M lo(0x707275,.8f,0,0,0,3,.7f),up(0x949696,.8f,0,0,0,3,.7f),cn(0xacada9,.75f,0,0,0,3,.4f),fr=mt(0x9ba1a3,.4f,10,.1f,0,0,0,.6f);tb({1.7f,0,.02f},{4.5f,4.12f,2.6f},lo);tb({1.7f,4.12f,.02f},{4.5f,5.68f,2.6f},up);bounds({1.696f,4.112f,.016f},{4.504f,4.124f,2.604f},mt(0x55575a,.8f));
+ {const V o=RT(sc(26.7f,-7.6f),(V{-2.95f,.33f,27.38f}));Local l(F{o,RT(SV,X),Y,RT(SD,Z*.9f)});M lo(RT(0x707275,0x65676c),.8f,0,0,0,3,RT(.7f,.3f)),up(RT(0x949696,0x8f9192),.8f,0,0,0,3,RT(.7f,.35f)),cn(0xacada9,.75f,0,0,0,3,.4f),fr=mt(0x9ba1a3,.4f,10,.1f,0,0,0,.6f);tb({1.7f,0,.02f},{4.5f,4.12f,2.6f},lo);tb({1.7f,4.12f,.02f},{4.5f,5.68f,2.6f},up);bounds({1.696f,4.112f,.016f},{4.504f,4.124f,2.604f},mt(0x55575a,.8f));
   {float ea=3.2f,eb=4.5f;const Poly roofp=smoothPoly({{0,4.44f},{-.73f,4.36f},{-1.32f,4.25f},{-1.57f,4.17f},{-1.62f,4.08f},{-1.50f,3.98f},{-1.12f,3.90f},{-.5f,3.96f},{0,4.0f}},4,false),pier=smoothPoly({{0,4.12f},{-1.2f,4.10f},{-1.50f,3.98f},{-1.12f,3.82f},{-.78f,3.70f},{-.60f,3.50f},{-.47f,3.13f},{-.33f,2.30f},{-.27f,1.9f},{-.27f,.6f},{0,.6f}},4,false);auto ext=[&](const vector<P2>&q,float a,float b){int n=q.size();V c0{a,0,0},c1{b,0,0};float cy=0,cz=0;for(auto&v:q){cz+=v[0]/n;cy+=v[1]/n;}for(int i=0;i<n;i++){auto&u=q[i];auto&v=q[(i+1)%n];face({a,u[1],u[0]},{b,u[1],u[0]},{b,v[1],v[0]},{a,v[1],v[0]},cn);}for(int i=1;i+1<n;i++){triangle(vertex({a,q[0][1],q[0][0]},-X,0,0),vertex({a,q[i][1],q[i][0]},-X,0,0),vertex({a,q[i+1][1],q[i+1][0]},-X,0,0),cn);triangle(vertex({b,q[0][1],q[0][0]},X,0,0),vertex({b,q[i][1],q[i][0]},X,0,0),vertex({b,q[i+1][1],q[i+1][0]},X,0,0),cn);}(void)c0;(void)c1;};ext(roofp,1.6f,4.5f);ext(pier,ea+.95f,eb);}
   bounds({1.95f,1.55f,-.03f},{3.7f,3.75f,.0f},fr);pane(2.05f,1.6f,3.6f,3.65f,-.06f,glassM(.2f,.14f),fr,2,1,.06f);
   Canvas c(200,300,0xf2f5f6);int b=0x1f86c2;c.fill(0,246,200,54,b);c.fx.bold=.04f;c.text(12,288,38,"電梯",0xffffff,4);c.text(98,286,22,"Elevator",0xffffff,LATO);for(int s=0;s<2;s++){float x=s?128:72;c.line(x,18,x,74,11,b);float t=s?74:18,k=s?-1:1;c.line(x,t,x-20,t+20*k,10,b);c.line(x,t,x+20,t+20*k,10,b);}for(auto q:{array<float,4>{48,96,152,96},{152,96,152,226},{152,226,48,226},{48,226,48,96}})c.line(q[0],q[1],q[2],q[3],9,b);c.dot2(82,120,9,b);c.line(82,132,82,170,14,b);c.line(76,170,76,210,7,b);c.line(88,170,88,210,7,b);c.dot2(118,140,8,b);c.line(118,150,118,178,8,b);c.line(118,178,136,180,7,b);c.ellipse(118,192,18,18,b);c.ellipse(118,192,11,11,0xf2f5f6);c.art("elev_tower",.95f);M m=c.material(.5f);quadUV({4.52f,4.62f,.79f},{4.52f,4.62f,.03f},{4.52f,5.66f,.03f},{4.52f,5.66f,.79f},m);bounds({4.49f,4.61f,.02f},{4.515f,5.67f,.80f},mt(0xd9dcde,.6f));}
  // 南段花圃、灰牆、撐傘的白色人偶（a_0326–a_0334，簡化）
+#ifndef ROUTE
  {vector<V> w={{3.62f,0,33.05f},{3.82f,0,35},{4.15f,0,39},{4.4f,0,43}};M wl(0xa6a8a7,.8f,0,0,0,3,.8f,.5f,.7f,.6f);
-#ifndef ROUTE
  for(int i=0;i<3;i++)beam(w[i]+Y*3.0f,w[i+1]+Y*3.0f,3.0f,.28f,wl,.004f,Y);
-#else
- {M lo=mt(0x7f8486,.85f,3,.7f),hi=mt(0xa3a5a3,.85f,3,.95f);for(int i=0;i<3;i++){beam(w[i]+Y*3.65f,w[i+1]+Y*3.65f,1.7f,.28f,hi,.004f,Y);beam(w[i]+Y*2.3f,w[i+1]+Y*2.3f,1.0f,.282f,lo,.004f,Y);}}(void)wl;
-#endif
  Poly b={{3.85f,33.2f},{4.5f,33.27f},{4.95f,33.5f},{5.3f,34.03f},{6.05f,35.35f},{7.2f,36.88f},{7.72f,37.7f},{7.78f,38.2f},{7.5f,39.6f},{5.6f,41.6f},{4.5f,42.6f},{4.2f,38.f},{3.9f,34.5f}};auto h=[](float,float z){return sR(z)+.06f;};fillPoly(b,h,.2f,soil);
-#ifndef ROUTE
  scatter(b,yl,900,.8f,1.6f,h,211,.4f);
-#endif
  vector<V> rm;for(int i=0;i<11;i++)rm.push_back({b[i][0],sR(b[i][1])+.05f,b[i][1]});wire(rm,.09f,gran,6,8);
-#ifndef ROUTE
  shrub({{5.3f,0,38.5f},{5.6f,0,40.2f},{5.0f,0,41.6f}},1.1f,.7f,{0xb8663a,0xc98a4a,0x9a3f2a},.05f,.8f,.2f,212,h);
  mascot();for(int i=0;i<34;i++){V p{rnd(4.6f,7.2f),0,rnd(33.5f,40)};if(!inside(b,p.x,p.z))continue;p.y=h(p.x,p.z);rod(p,p+Y*.45f,.004f,mt(0x6a7a4a,.6f),4);for(int k=0;k<8;k++){float a=k*TAU/8;leaf(p+Y*.45f,norm(V{cosf(a),.35f,sinf(a)}),Y,.11f,.05f,lf(0xe6ecf4,.05f,.4f,.5f));}}parkTree({5.72f,0,35.5f},5.0f,1.25f,0,213);
-#else
- mascot();
-#endif
  }
+#else
+ mascot();   // 水泥塊、長椅與花圃在 umbrella.hpp
+#endif
  // 東側草堤（a_0362–a_0368）：矮坡、白球成排、掌葉大樹
  {vector<WP> w={{12.0f,8.4f,.42f,.3f,.7f,.2f},{12.7f,7.6f,.36f,.2f,.7f,.2f},{13.9f,7.4f,.30f,.15f,.8f,.2f},{14.1f,9.5f,.36f,.15f,.8f,.2f},{13.75f,12.5f,.48f,.15f,.8f,.2f},{13.4f,15.0f,.55f,.15f,.8f,.2f},{12.6f,16.0f,.55f,.2f,.7f,.2f},{11.75f,15.3f,.55f,.3f,.6f,.2f},{11.45f,13.0f,.55f,.35f,.6f,.2f},{11.6f,10.5f,.50f,.35f,.6f,.2f},{12.0f,8.4f,.42f,.3f,.7f,.2f}};Poly p=flare(w,-1,seat,6);Heights h;for(auto&q:dense(w,4))h.k.push_back({q.x,q.top-.04f,q.z});h.k.push_back({12.7f,.66f,12});fillPoly(insetP(w,-1,.06f),h,.08f,soil);scatter(p,tf,6200,.8f,1.6f,h,221);Seed sd(222);for(int i=0;i<64;i++){float t=i/63.f,z=ler(7.9f,15.3f,t);V o{ler(13.7f,12.95f,t)+rnd(-.22f,.22f),0,z+rnd(-.1f,.1f)};if(!inside(p,o.x,o.z))continue;o.y=h(o.x,o.z);whiteBall(o,rnd(.35f,.55f),rng());}parkTree({12.55f,.55f,14.9f},9.4f,3.3f,2,223,{-.6f,0,-.8f});}
  // 變電箱、綠網圍籬、黃黑護角、大榕樹與紅葉灌木（a_0340–a_0348）

@@ -1,7 +1,7 @@
 #version 460
 #include "common.glsl"
 #ifdef ROUTE
-struct Hit{float t;vec3 p,n,g,o;vec2 uv;uint m,seed;uint dyn,sk;vec2 bc;};   // dyn 會動的實例編號＋1、sk 蒙皮角點＋1
+struct Hit{float t;vec3 p,n,g,o;vec2 uv;uint m,seed;uint dyn,sk;vec2 bc;uint ti;mat3 W;};   // dyn 會動的實例編號＋1、sk 蒙皮角點＋1、ti 三角形、W 物體→世界
 #define MASKS 21u
 #define MASKB 23u
 #else
@@ -23,7 +23,7 @@ bool trace(vec3 o,vec3 d,float tmin,float tmax,uint mask,out Hit h){
  if(dot(h.g,d)>0.)h.g=-h.g;if(dot(h.n,h.g)<0.)h.n=-h.n;
  h.uv=vec2(s.uv[0],s.uv[1])*a+vec2(s.uv[2],s.uv[3])*b.x+vec2(s.uv[4],s.uv[5])*b.y;h.m=s.mat;h.seed=r.seed;
 #ifdef ROUTE
- h.dyn=r.pad0;h.bc=b;h.sk=r.pad1==0u?0u:r.pad1+(i-r.tri)*3u;
+ h.dyn=r.pad0;h.bc=b;h.ti=i;h.W=mat3(W);h.sk=r.pad1==0u?0u:r.pad1+(i-r.tri)*3u;
 #endif
  return true;
 }
