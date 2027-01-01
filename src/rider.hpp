@@ -24,9 +24,9 @@ V rotAx(V v,V k,float a){float c=cosf(a),s=sinf(a);return v*c+cross(k,v)*s+k*(do
 struct Sp{float x=0,v=0;void to(float t,float w,float dt){float a=(t-x)*w*w-2*w*v;v+=a*dt;x+=v*dt;}};   // 臨界阻尼彈簧
 struct Sp3{V x{},v{};void to(V t,float w,float dt,float z=1){V a=(t-x)*(w*w)-v*(2*w*z);v=v+a*dt;x=x+v*dt;}};
 struct Rider{const RiderModel*m=nullptr;F J[NBONE];V org{};bool init=true;   // J：骨頭的旋轉與關節位置（相對 org）
- enum{S_C,S_BEND,S_PEL,S_CH,S_RF,S_RB,S_FF,S_FB,S_EF,S_EB,S_SIDE,S_SHIFT,S_AIRUP,NS};Sp s[NS];Sp3 pel,hF,hB,foR[2];float fcY=0;Sp hd,hp,lz,lx;F foot[2];V foOff[2]{};F foRot[2];float foT[2]{9,9};int foSt[2]{-1,-1};V plant{};float pushU=9,pushV=0,time=0;float lastPush=0;F headQ;V eye{};float standW=0;
+ enum{S_C,S_BEND,S_PEL,S_CH,S_RF,S_RB,S_FF,S_FB,S_EF,S_EB,S_SIDE,S_SHIFT,S_AIRUP,NS};Sp s[NS];Sp3 pel,hF,hB,foR[2];float fcY=0;Sp hd,hp,lz,lx;F foot[2];V foOff[2]{};F foRot[2];float foT[2]{9,9};int foSt[2]{-1,-1};V plant{},rest{};float plantS=.235f;float pushU=9,pushV=0,time=0;float lastPush=0;F headQ;V eye{};float standW=0;
  // 除錯與測試用
- float footGap[2]{};bool planted=false;
+ float footGap[2]{};bool planted_=false;bool planted=false;
  void reset(){init=true;}
  void update(const Ride&R,const Walkable&g,float dt){if(!m||!m->ok)return;int n=max(1,int(ceilf(dt*120)));for(int i=0;i<n;i++)sub(R,g,dt/n,i==n-1);}
  void sub(const Ride&R,const Walkable&g,float dt,bool last){time+=dt;const V*b=m->b;Ride::Pose q=R.view();Ride::Pose qs=q;qs.flip=qs.shuv=0;qs.bmix=0;F S=R.board(g,qs),D=R.board(g,q);D.o=D.o;
@@ -37,9 +37,16 @@ struct Rider{const RiderModel*m=nullptr;F J[NBONE];V org{};bool init=true;   // 
   // ── 各狀態的姿勢參數 ──
   float t[NS]{};float fast=sat((v-3.2f)/3.5f),mv=sat(fabsf(v)/.8f);auto set=[&](float c,float bend,float pe,float ch,float rf,float rb,float ff,float fb,float ef,float eb){t[S_C]=c;t[S_BEND]=bend;t[S_PEL]=pe;t[S_CH]=ch;t[S_RF]=rf;t[S_RB]=rb;t[S_FF]=ff;t[S_FB]=fb;t[S_EF]=ef;t[S_EB]=eb;};
   set(.16f+.30f*fast+.05f*mv,9+20*fast,.20f,.42f,ler(14.f,34.f,mv),ler(14.f,38.f,mv)+8*fast,8,-6-34*fast,.35f,.35f);
-  bool pushing=R.pushT>0&&R.mode==ROLL&&!R.man;if(R.pushT>lastPush+.2f){pushU=0;pushV=v;}lastPush=R.pushT;pushU+=dt;bool pushA=pushU<.84f&&md==ROLL&&!R.man&&!R.chg;
-  bool brake=R.hold&&R.scrape&&md==ROLL&&v>.4f,idle=md==ROLL&&fabsf(v)<.15f&&R.pushT<=0&&R.landA>.5f&&R.chg<=0;
-  if(pushA){float k=pushU<.55f?1:0;set(.30f,ler(14.f,30.f,k),.62f,.72f,30+20*sinf(pushU*7.5f),34,28*cosf(pushU*7.5f),-30*cosf(pushU*7.5f),.5f,.5f);}
+  // 著地的腳永遠是行進方向的後腳：轉了 180 度反著滑時換另一隻，不然前腳會跨過板子去踩
+  const bool sw=md==ROLL&&dot(fr,td)<0;const int gfoot=(R.goofy?0:1)^int(sw);
+  if(R.pushT>lastPush+.2f){if(foSt[gfoot]==1)foSt[gfoot]=6;pushU=0;pushV=v;}lastPush=R.pushT;pushU+=dt;if(R.hitT<pushU||R.turning||R.blkT>0)pushU=9;   // 蹬到一半撞上：腳收回板上
+  bool pushA=pushU<.84f&&md==ROLL&&!R.man&&!R.chg;
+  bool brake=R.hold&&R.scrape&&md==ROLL&&v>.4f,idle=md==ROLL&&!R.turning&&R.hitT>.25f&&fabsf(v)<.03f&&fabsf(R.yawRate)<.04f&&R.pushT<=0&&R.landA>.5f&&R.chg<=0;   // 原地轉向時腳收回板上，停穩才踩地
+  // 蹬地的全身節奏（比例參考真人蹬地的動作捕捉）：骨盆與胸口轉向前方、上身前傾，重心隨蹬地慢慢下沉；腳往後蹬時同側的手往前擺，另一手小幅反擺
+  const bool pushP=pushU<1.02f&&md==ROLL&&!R.man&&!R.chg;float pk=0;
+  if(pushP){float tp=min(.42f,.74f/max(1.f,v)),a0=.10f,a1=.17f+tp;pk=smooth(a0,a1,pushU)*(1-smooth(a1+.10f,.92f,pushU));float A=2*smooth(0.f,a1-.10f,pushU)*(1-smooth(a1-.04f,.80f,pushU))-1;   // 手有彈簧延遲，節奏提前
+  
+   set(.27f+.22f*pk,32+12*pk,.86f,.95f,24,18+6*pk,-4-18*A,14+44*A,.40f,.45f+.30f*pk);if(sw){swap(t[S_RF],t[S_RB]);swap(t[S_FF],t[S_FB]);swap(t[S_EF],t[S_EB]);}}
   if(brake)set(.24f,4,.45f,.6f,42,48,16,-14,.4f,.4f);
   if(idle){set(.05f,4,.45f,.55f,10,10,4,2,.25f,.25f);}
   if(R.chg>0&&md!=AIR){float k=smooth(0.f,.8f,R.chg);set(ler(.34f,.95f,k),ler(18.f,44.f,k),.18f,.36f,ler(34.f,30.f,k),ler(40.f,46.f,k),-6-14*k,-22-26*k,.45f,.35f);}
@@ -49,7 +56,7 @@ struct Rider{const RiderModel*m=nullptr;F J[NBONE];V org{};bool init=true;   // 
   if(md==GRIND){bool sl=R.gk==T_BOARD||R.gk==T_NOSE||R.gk==T_TAIL;set(sl?.52f:.44f,14,sl?.05f:.2f,sl?.25f:.38f,78-ob*34,78+ob*34,6,-4,.18f,.18f);t[S_SIDE]=ob*7;if(R.gk==T_FIVEO)t[S_SHIFT]=.09f;if(R.gk==T_NOSEG2)t[S_SHIFT]=-.09f;}
   if(md==WALL){set(.72f,30,.12f,.3f,118,46,14,-22,.22f,.4f);}
   float lk=R.landA<.5f&&md==ROLL?expf(-R.landA*7)*sat(R.landV/4.2f):0;t[S_C]=max(t[S_C],.30f+.62f*lk);t[S_BEND]+=22*lk;t[S_RF]+=20*lk;t[S_RB]+=20*lk;
-  const float W[NS]={md==AIR&&R.popA<.12f?34.f:15.f,11,10,8.5f,10,9,9,8,10,10,12,12,12};
+  const float aw=pushP?17.f:9.f;const float W[NS]={md==AIR&&R.popA<.12f?34.f:15.f,pushP?14.f:11.f,10,pushP?10.f:8.5f,aw,aw,aw,aw,aw,aw,12,12,12};
   if(init)for(int i=0;i<NS;i++)s[i]={t[i],0};else for(int i=0;i<NS;i++)s[i].to(t[i],W[i],dt);
   float c=clamp(s[S_C].x,-.02f,1.02f),bend=s[S_BEND].x*deg,br=sinf(time*1.9f);
   // 過彎：身體往彎心倒；速度變化時前後擺
@@ -59,19 +66,21 @@ struct Rider{const RiderModel*m=nullptr;F J[NBONE];V org{};bool init=true;   // 
   V fp=rotY(fh,th*s[S_PEL].x),fc=rotY(fh,th*s[S_CH].x);
   // ── 骨盆 ──
   const float DK=.0985f;float H=ler(.845f,.43f,sat(c));V pt=S.o+S.y*DK-fr*(.035f+s[S_SHIFT].x)+U*H-norm(fd-U*dot(fd,U))*(.035f+.17f*sat(c))*(1-.55f*s[S_PEL].x);
-  if(pushA)pt=pt+td*.06f-Y*.02f;
+  if(pushP)pt=pt+td*.04f+norm(V{fd.x,0,fd.z})*.09f;
   F Qp=basis(norm(U*cosf(bend*.38f)+fp*sinf(bend*.38f)),fp),Qc=basis(norm(U*cosf(bend+br*.008f)+fc*sinf(bend+br*.008f)),fc);
   // ── 腳的目標 ──
   auto deckTop=[&](float z){float k=max(0.f,fabsf(z)-.225f)/.177f;return DK+.052f*powf(k,1.55f);};
   int fi=R.goofy?1:0,bi=1-fi;   // 前腳、後腳：0 左 1 右
   auto onDeck=[&](const F&B,float z,float turn,float x)->F{V up=B.y,f2=-B.z,face=B.x*gf;float sl=(deckTop(z+.02f)-deckTop(z-.02f))/.04f*(z>0?1:1);V u=norm(up-B.z*sl);V toe=norm(face*cosf(turn)+f2*sinf(turn));F q=basis(u,toe);q.o=B.o+B.x*(x*gf)+up*(deckTop(z)+.001f)+B.z*z;return q;};
-  F tf[2];float ftn=ler(18.f,62.f,sat(s[S_PEL].x*2.2f-.7f))*deg;tf[fi]=onDeck(S,-.185f,ftn,.006f);tf[bi]=onDeck(S,.262f,2*deg,.004f);int st[2]={0,0};planted=false;
+  F tf[2];float ftn=ler(18.f,68.f,sat(s[S_PEL].x*2.2f-.7f))*deg;float sk=sw&&pushA?1.f:0.f;tf[fi]=onDeck(S,-.185f,sw?18*deg:ftn,.006f);tf[bi]=onDeck(S,.262f-.05f*sk,sw&&pushA?-ftn:2*deg,.004f);int st[2]={0,0};planted_=planted;planted=false;
   if(md==AIR&&R.flipK>=0){float P=sat(R.flipP),w=sinf(PI*min(1.f,P*1.02f));w=powf(max(0.f,w),.6f);bool hl=R.flipK==T_HEEL||R.flipK==T_LASER||R.flipK==T_FSHUV,sh=R.flipK==T_SHUV||R.flipK==T_FSHUV;V up=S.y*((sh?.13f:.185f)*w);tf[fi].o=tf[fi].o+up+fd*((hl?.10f:-.09f)*w)+fr*(.05f*w);tf[bi].o=tf[bi].o+up*1.05f-fr*(.03f*w);tf[fi]=[&]{F f=tf[fi];F r=basis(norm(f.y+f.z*(hl?.35f:-.45f)*w),-f.z);r.o=f.o;return r;}();}
+  bool sideWall=false;if(brake||idle||(pushA&&pushU<.17f)){V s=norm(V{fd.x,0,fd.z});for(float a:{.22f,.32f})for(float b:{-.20f,-.02f,.14f}){V p=org+s*a+td*b;int k=g.at(p.x,p.z);sideWall|=k<0||g.T[k]>25;}}   // 旁邊就是牆：腳留在板上
   // 推板：後腳踩地的時候位置固定在世界座標，不滑步
-  if(pushA){float vp=max(1.f,v),tp=min(.42f,.74f/vp),t0=.17f;V side=norm(V{fd.x,0,fd.z});F f;float u=pushU;V fwd=td;auto gr=[&](V p){p.y=max(g.height(p.x,p.z),q.p.y-.35f);return p;};if(u<t0){plant=org+side*.235f+fwd*(v*(t0-u)+v*tp*.5f-.10f);}
+  if(pushA){const int bi=gfoot;if(planted_&&pushU<.59f&&dot(plant-org,norm(V{fd.x,0,fd.z}))<.14f)pushU=.59f;   // 邊蹬邊轉彎，板子快壓到腳：提早收腳
+   float vp=max(1.f,v),tp=min(.42f,.74f/vp),t0=.17f;V side=norm(V{fd.x,0,fd.z});F f;float u=pushU;V fwd=td;auto gr=[&](V p){p.y=max(g.height(p.x,p.z),q.p.y-.35f);return p;};if(u<t0){if(pushU<=dt*1.5f)plantS=.235f;if(sideWall)plantS=.165f;plant=org+side*plantS+fwd*(v*(t0-u)+v*tp*.5f-.10f);}
    if(u<t0+tp){V p=gr(plant);float k=sat((u-t0)/tp),lift=u<t0?.10f*(1-u/t0):0,heel=smooth(.55f,1.f,k)*38*deg;V up=norm(Y*cosf(heel)+fwd*sinf(heel));f=basis(up,norm(fwd*cosf(heel)-Y*sinf(heel)+side*.12f));f.o=p+Y*(lift+.115f*sinf(heel)+.002f);st[bi]=1;planted=u>=t0;}
-   else{float k=sat((u-t0-tp)/(.84f-t0-tp));V a=gr(plant)+Y*.08f;V b1=tf[bi].o;float e=smooth(0.f,1.f,k);V p=ler(a,b1+side*(.18f*(1-e)),e)+Y*(.13f*sinf(PI*k));F r=basis(norm(Y+td*(.5f*(1-e))),norm(td*(1-e)+(-tf[bi].z)*e));f=r;f.o=p;st[bi]=2;}tf[bi]=f;}
-  else if(brake||idle){V side=norm(V{fd.x,0,fd.z});V p=org+side*(idle?.225f:.215f)-td*(idle?.02f:.20f);p.y=g.height(p.x,p.z)+.001f+(brake?.0015f*sinf(time*70):0);F f=basis(Y,norm(td*(idle?.8f:.75f)+side*.6f));f.o=p;tf[bi]=f;st[bi]=brake?3:4;}
+   else{float k=sat((u-t0-tp)/(.84f-t0-tp));float T=u-t0-tp;V a=gr(plant)+Y*.08f+fwd*(max(0.f,v)*(T-.045f*(1-expf(-T/.045f))));V b1=tf[bi].o;float e=smooth(0.f,1.f,k);V p=ler(a,b1+side*(.18f*(1-e)),e)+Y*(.13f*sinf(PI*k));F r=basis(norm(Y+td*(.5f*(1-e))),norm(td*(1-e)+(-tf[bi].z)*e));f=r;f.o=p;st[bi]=2;}tf[bi]=f;}
+  else if((brake||idle)&&!sideWall){const int bi=gfoot;V side=norm(V{fd.x,0,fd.z});V p=org+side*(idle?.225f:.215f)-td*(idle?.02f:.20f);if(idle){if(foSt[bi]!=4||init||len(rest-p)>.12f)rest=p;p=rest;}p.y=g.height(p.x,p.z)+.001f+(brake?.0015f*sinf(time*70):0);F f=basis(Y,norm(td*(idle?.8f:.75f)+side*.6f));f.o=p;tf[bi]=f;st[bi]=brake?3:4;}
   // 摔倒：縮起來翻一圈再站起來
   float w0=md==BAIL?smooth(0.f,.17f,R.bt)*(1-smooth(.60f,.93f,R.bt)):0;V ax=rt;F Tq;V tp{};V hT_[2];
   if(md==BAIL){float k=smooth(.02f,.58f,R.bt),ph=-k*TAU*(R.landV+len(R.hv)>1.5f?1:.0f);float gy_=q.p.y;V ctr=org;ctr.y=gy_+ler(.62f,.31f,smooth(0.f,.18f,R.bt))+.10f*sinf(PI*sat(R.bt/.25f));V u2=rotAx(norm(Y*.8f+td*.6f),ax,ph),f2=rotAx(norm(td-Y*.6f),ax,ph);Tq=basis(u2,f2);tp=ctr;for(int i=0;i<2;i++){float sx=i?1.f:-1.f;F f=basis(norm(u2-f2*.2f),norm(f2+u2*.1f));f.o=ctr-u2*.36f+f2*.20f+Tq.x*(sx*.10f);{F w=mixR(tf[i],f,w0);w.o=ler(tf[i].o,f.o,w0);tf[i]=w;}hT_[i]=ctr+f2*.47f-u2*.06f+Tq.x*(sx*.19f);}pt=ler(pt,tp,w0);Qp=mixR(Qp,Tq,w0);F Tc=basis(norm(u2+f2*1.0f),norm(f2-u2*.9f));Qc=mixR(Qc,Tc,w0);st[0]=st[1]=5;}

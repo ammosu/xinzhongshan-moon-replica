@@ -10,6 +10,7 @@ struct SkateTune{
  float landAng=35;                                     // 落地方向容許誤差
  float balK=5.2f,balSteer=10.5f,balNoise=1.15f,balGrow=.10f;   // 平衡：倒下加速、修正力、晃動、隨時間變難
  float lateMan=.09f;                                   // 落地前這麼短才按 Q／E 不再翻板，留給手動平衡（秒）
+ float wallRate=230,wallWait=.10f;                      // 頂著牆還按 W：原地轉開的速度（度／秒）、頂多久才開始轉
  float manAng=15,wallT=.62f,wallOut=2.5f,bailT=.95f;
  float frMetal=.55f,frStone=1.15f,frGrass=1.5f;        // 磨金屬、磨水泥、壓到草皮的減速
 }TU;
@@ -32,7 +33,7 @@ struct Ride{
  int man=0;float manT=0,manP=0;
  V wn{};float wT=0,wd=0,wLock=0;
  float bt=0;V bv{},by{};float bspin=0;V hv{};
- float gvy=0,seed=0,t=0,slip=0,fr0=0;
+ float gvy=0,seed=0,t=0,slip=0,fr0=0;float hitT=9,blkT=0,turnH=0,turnV=0,turnT=9;int turnS=0;bool turning=false;   // 頂著牆時原地轉開：turnH 目標方向、turnS 轉向
  bool goofy=false,onGrass=false;V safe{};float safeH=0;
  V fwd()const{return {sinf(head*deg),0,-cosf(head*deg)};}
  void ev(int k,int x=0,float f=0){evs.push_back({k,x,f});}
@@ -52,16 +53,28 @@ struct Ride{
  Pose view()const{float k=sat(acc/H);Pose o=a;auto A=[&](float x,float y){return x+wrap(y-x)*k;};o.p=ler(pa.p,a.p,k);o.bp=ler(pa.bp,a.bp,k);o.head=A(pa.head,a.head);o.byaw=A(pa.byaw,a.byaw);o.flip=A(pa.flip,a.flip);o.shuv=A(pa.shuv,a.shuv);o.byb=A(pa.byb,a.byb);o.pitch=ler(pa.pitch,a.pitch,k);o.tilt=ler(pa.tilt,a.tilt,k);o.lean=ler(pa.lean,a.lean,k);o.off=ler(pa.off,a.off,k);o.lift=ler(pa.lift,a.lift,k);o.bmix=ler(pa.bmix,a.bmix,k);if(len(a.p-pa.p)>1)o=a;return o;}
  void step1(const Walkable&g,const In&in){const float dt=H;t+=dt;
   bool press=in.jump&&!pj,rel=!in.jump&&pj,qe=in.q&&!pq,ee=in.e&&!pe;pj=in.jump;pq=in.q;pe=in.e;if(press)hT=0;if(in.jump)hT+=dt;qT=qe?0:qT+dt;eT=ee?0:eT+dt;
-  popA+=dt;landA+=dt;bufT=max(0.f,bufT-dt);gLock=max(0.f,gLock-dt);wLock=max(0.f,wLock-dt);shock*=expf(-dt*6);hop*=expf(-dt*7);scrape=false;
+  popA+=dt;landA+=dt;hitT+=dt;turnT+=dt;if(mode!=ROLL)turning=false,blkT=turnV=0;bufT=max(0.f,bufT-dt);gLock=max(0.f,gLock-dt);wLock=max(0.f,wLock-dt);shock*=expf(-dt*6);hop*=expf(-dt*7);scrape=false;
   if(mode==ROLL)roll(g,in,dt,press,rel,qe,ee);else if(mode==AIR)fly(g,in,dt,press,rel,qe,ee);else if(mode==GRIND)grind(g,in,dt,press,rel,qe,ee);else if(mode==WALL)wall(g,in,dt,press,rel);else down(g,dt);
   pose(g,dt);}
  // ── 地上 ──
+ // 朝某方向走多遠會被擋（牆、上不去的階緣），最多量到 far 公尺
+ float clearLen(const Walkable&g,float yaw,float far)const{V d{sinf(yaw*deg),0,-cosf(yaw*deg)};auto h=[&](float s){return g.g(p.x+d.x*s,p.z+d.z*s);};for(float s=0;s<=far;s+=.04f){if(s>0&&!g.free(p.x+d.x*s,p.z+d.z*s))return s-.04f;if(h(s+.17f)-h(s+.05f)>.066f)return s;}return far;}   // 階緣的標準跟 roll() 裡擋住滑板的一樣
+ // 頂著牆還按著 W：往最近的空曠方向（有按 A／D 就往那邊）原地轉開；回傳 true 時這一步不蹬地
+ bool wallTurn(const Walkable&g,const In&in,bool push,float dt){
+  if(!push||elev||fabsf(v)>.9f){blkT=0;turning=false;turnV=0;return false;}
+  int sd=in.steer>.3f?1:in.steer<-.3f?-1:turnT<4?turnS:0;   // 剛轉過又碰到：繼續同一邊，才不會在角落左右來回
+  if(!turning){if(clearLen(g,head,.40f)>=.40f){blkT=0;return false;}blkT+=dt;if(blkT<TU.wallWait)return true;}
+  if(!turning||(sd&&sd!=turnS)){float best=-1;int bs=sd?sd:1;turnH=head+bs*90;for(int a=10;a<=180&&best<1.5f;a+=10)for(int q:{1,-1}){if(sd&&q!=sd)continue;float c=clearLen(g,head+q*a,1.6f);if(c>best+.02f){best=c;bs=q;turnH=head+q*(a+(c>=1.5f?8:0));}if(best>=1.5f)break;}turnS=bs;turning=true;pushT=0;}
+  float left=(turnH-head)*turnS;turnV+=(min(TU.wallRate,left*9+25)-turnV)*(1-expf(-dt*18));if(left<=2){turning=false;blkT=0;turnV=0;turnT=0;return false;}
+  head+=turnS*turnV*dt;return true;}
+ // 停在牆邊時板頭、板尾不插進牆裡：慢慢往反方向退
+ void noseOut(const Walkable&g,float dt){if(elev||man||fabsf(v)>1.2f)return;V f=fwd();auto in_=[&](float s){int k=g.at(p.x+f.x*s,p.z+f.z*s);return k>=0&&g.T[k]>12;};bool a=in_(.40f)||in_(.32f),b=in_(-.40f)||in_(-.32f);if(a==b)return;V q=p;go(g,q,f*((a?-1:1)*.9f*dt));p.x=q.x;p.z=q.z;}
  void roll(const Walkable&g,const In&in,float dt,bool press,bool rel,bool qe,bool ee){
   auto gh=[&](float x,float z){return elev?g.top(x,z,p.y):g.height(x,z);};auto g1=[&](float x,float z){return elev?g.top(x,z,p.y):g.g(x,z);};
   V f=fwd();float sl=(gh(p.x+f.x*.3f,p.z+f.z*.3f)-gh(p.x-f.x*.3f,p.z-f.z*.3f))/.6f;if(elev&&fabsf(sl)>.2f)sl=0;sl=clamp(sl,-.35f,.35f);float gy0=gh(p.x,p.z);
   {float n=180*roundf(byaw/180);byaw=n+(byaw-n)*expf(-dt*13);}
   float acl=-G*sl/sqrtf(1+sl*sl),fr=.105f+.010f*v*v;onGrass=!elev&&g.grass(p.x,p.z);if(onGrass)fr+=TU.frGrass;                 // 重力沿坡分量；滾動阻力＋風阻
-  bool push=in.push&&!man&&!in.jump;
+  bool push=in.push&&!man&&!in.jump;if(wallTurn(g,in,push&&!in.brake,dt)){push=false;pushT=0;fr+=2.5f;}
   if(push&&!in.brake&&sl>0)acl+=G*sl*.82f;                         // 按住 W 時幫忙抵掉大半坡度，長坡才上得去
   pushT=max(0.f,pushT-dt);if(push&&pushT<=0&&v<4.3f&&!in.brake){pushT=v<1?.72f:.95f;evPush=true;ev(EV_PUSH);}if(!push&&pushT>0&&in.jump)pushT=0;
   if(pushT>.45f&&v<5)acl+=(v<1?3.1f:2.4f)*(1-max(0.f,v)/6.2f);       // 蹬地的出力段
@@ -71,7 +84,7 @@ struct Ride{
   if(fabsf(v)<.12f&&!push&&!brake&&pushT<=0&&fabsf(acl)<.55f)acl=0,fr=2;   // 緩坡上停住時腳踩著地，不會自己溜走
   float nv=v+acl*dt,d0=fr*dt;v=fabsf(nv)<=d0?0:nv-copysignf(d0,nv);v=clamp(v,-3.f,8.2f);
   float st=in.steer*(man?.22f:1);lean+=(st-lean)*(1-expf(-dt*5.5f));float k=min(.62f,3.6f/max(.01f,v*v)),piv=sat(1-fabsf(v)/.9f)*75*deg; // 轉彎半徑隨速度放大；幾乎不動時抬前輪原地轉
-  yawRate=lean*(v*k+piv);head+=yawRate*dt/deg;f=fwd();
+  if(turning)lean*=1-min(1.f,dt*12);yawRate=turning?0:lean*(v*k+piv);head+=yawRate*dt/deg;f=fwd();
   // 手動平衡：按住 Q 抬前輪、E 抬後輪
   if(!man){bool mq=in.q&&(qT<.3f||manT<0)&&!in.jump,me=in.e&&(eT<.3f||manT<0)&&!in.jump;if((mq||me)&&v>1.0f){man=mq?1:-1;manT=0;bal=rndSign()*.06f;balV=0;ev(EV_MAN,mq?T_MAN:T_NMAN);}}
   else{manT+=dt;bool h=man>0?in.q:in.e;balance(-in.up+in.steer,dt,manT,.85f);if(!h||fabsf(bal)>1||v<.5f){ev(EV_MOFF,fabsf(bal)>1,manT);if(fabsf(bal)>1){v*=.6f;shock=.35f;}man=0;manT=0;}}
@@ -79,7 +92,7 @@ struct Ride{
   if(fabsf(v)>1e-4f){V u=f*copysignf(1.f,v);float ha=g1(p.x+u.x*.05f,p.z+u.z*.05f),hb=g1(p.x+u.x*.17f,p.z+u.z*.17f);
    if(!elev&&hb-ha>.07f)curb(g,u,dt,ha);
    else if(g1(p.x,p.z)-g1(p.x+u.x*.07f,p.z+u.z*.07f)>.07f&&fabsf(v)>.25f){float y=max(p.y,g1(p.x,p.z));leave(clamp(gvy,0.f,4.f),true);p.y=y;elev=false;}f=fwd();}
-  move(g,f*(v*dt),dt);
+  move(g,f*(v*dt),dt);if(evHit&&hitT>.02f){hitT=0;pushT=0;}noseOut(g,dt);
   if(mode==ROLL){float ny=gh(p.x,p.z);if(elev&&p.y-ny>.06f)leave(0,true);else{gvy+=(clamp((ny-p.y)/dt,-4.f,4.f)-gvy)*.12f;p.y=ny;}if(elev&&fabsf(ny-g.height(p.x,p.z))<.03f)elev=false;}
   else if(!elev)p.y=max(p.y,g.height(p.x,p.z));
   // 蓄力與起跳
@@ -156,7 +169,7 @@ struct Ride{
  // ── 板子姿態（給畫面用）──
  void pose(const Walkable&g,float dt){a.p=p;a.head=head;a.byaw=byaw;a.lean=lean;float sg=flipK==T_HEEL||flipK==T_LASER?-1:1,e=flipP*flipP*(3-2*flipP);e=ler(flipP,e,.5f);a.flip=flipK>=0&&flipK!=T_SHUV&&flipK!=T_FSHUV?sg*360*e*(goofy?-1:1):0;a.shuv=wrap(shuvBase+(flipK==T_SHUV||flipK==T_FSHUV?(flipK==T_SHUV?1:-1)*180*e:flipK==T_TRE||flipK==T_LASER?sg*360*e:0)*(goofy?-1:1));
   float pt=0,tl=0,of=0;auto h=[&](float x,float z){return elev?g.top(x,z,p.y):g.height(x,z);};V f=fwd(),r{cosf(head*deg),0,sinf(head*deg)};
-  if(mode==ROLL||mode==BAIL){pt=(h(p.x+f.x*.18f,p.z+f.z*.18f)-h(p.x-f.x*.18f,p.z-f.z*.18f))/.36f;tl=(h(p.x+r.x*.09f,p.z+r.z*.09f)-h(p.x-r.x*.09f,p.z-r.z*.09f))/.18f;if(elev){pt=clamp(pt,-.1f,.1f);tl=0;}pt=atanf(pt)/deg;tl=atanf(tl)/deg;manP+=((man?man*(TU.manAng+bal*7):0)-manP)*(1-expf(-dt*16));}
+  if(mode==ROLL||mode==BAIL){pt=(h(p.x+f.x*.18f,p.z+f.z*.18f)-h(p.x-f.x*.18f,p.z-f.z*.18f))/.36f;tl=(h(p.x+r.x*.09f,p.z+r.z*.09f)-h(p.x-r.x*.09f,p.z-r.z*.09f))/.18f;if(elev){pt=clamp(pt,-.1f,.1f);tl=0;}pt=atanf(pt)/deg;tl=atanf(tl)/deg;manP+=((man?man*(TU.manAng+bal*7):turning?9*sat(turnV/120):0)-manP)*(1-expf(-dt*16));}
   else if(mode==AIR){manP*=1-min(1.f,dt*10);float k=popA<.6f?expf(-popA*8.5f):0;pt=26*k*sat(popA*30)+clamp(vy*2.2f,-7.f,6.f)*(1-k)-(grabK==T_NOSEG?-14:grabK==T_TAILG?16:0)*grabP;tl=grabK==T_INDY?14*grabP:0;}
   else if(mode==GRIND){auto&l=g.lines[gl];V tn;l.at(gs,&tn);float sl=tn.y*gdir;bool s=gk==T_BOARD||gk==T_NOSE||gk==T_TAIL;if(!s){pt=asinf(clamp(sl,-1.f,1.f))/deg+(gk==T_FIVEO?14:gk==T_NOSEG2?-14:0);if(len(l.out)>.1f){float o=dot(l.out,r);tl=copysignf(9.f,-o);}tl+=bal*9;}else{pt=asinf(clamp(sl,-1.f,1.f))/deg;tl=bal*8;if(gk!=T_BOARD)of=gk==T_NOSE?-.30f:.30f;}manP=0;}
   else if(mode==WALL){float o=dot(wn,r);tl=copysignf(74.f*sat(wT/.09f),-o);manP=0;}
