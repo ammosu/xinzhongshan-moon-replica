@@ -231,6 +231,7 @@ RTX 4090、1280×720、每畫素 2 次取樣，全程 20 個點邊走邊轉頭�
 
 ## 素材與權利
 
+- 本專案採 [MIT 授權](LICENSE)；招牌上的商標、店名與標誌不在授權範圍內。
 - 滑板聲音是 CC0 實錄，來源見 `assets/sound/CREDITS.md`。
 - 滑板手、大象、娃娃、榕樹由 AI 生圖再轉成 3D 模型，招牌貼圖由影像模型重畫。
 - 蹬地的節奏與角度參考 [HUSKY](https://github.com/TeleHuman/humanoid_skateboarding) 的真人動作資料（CC BY-NC 4.0），本庫不含該資料。
