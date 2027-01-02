@@ -36,7 +36,7 @@ struct Score{
    case EV_BAIL:fail();inAir=false;popd=false;break;
    case EV_LAND:landed=true;close();if(popd){float d=y0-r.p.y;char b[40];if(int(combo.size())==air0&&popH>.42f&&d<.45f)add("Ollie","Ollie",ST.ollie);if(d>=.45f){snprintf(b,40,"跳落差 %.1f 公尺",d);add("落差",b,ST.drop*d);fresh.push_back({"落差",d,p0,r.p,0});}}inAir=popd=false;grace=ST.grace;break;}
   if(!combo.empty()&&combo.back().open){It&c=combo.back();float f=fade(c.key)/ST.decay;f=min(1.f,f);if(r.mode==GRIND)c.pts+=fabsf(r.v)*dt*ST.grindM*f;else if(r.man)c.pts+=fabsf(r.v)*dt*ST.manualM*f;else if(r.grabHeld)c.pts+=dt*ST.grabS*f;}
-  if(r.mode==ROLL&&!r.man&&!landed){grace-=dt;if(grace<=0&&!combo.empty())settle();}(void)landed;}
+  if((r.mode==ROLL||r.mode==FOOT)&&!r.man&&!landed){grace-=dt;if(grace<=0&&!combo.empty())settle();}(void)landed;}
  void close(){for(auto&c:combo)c.open=false;}
 };
 // 地點挑戰：每處一個小目標。做到就打勾，記在 save/goals.txt（不進 git）

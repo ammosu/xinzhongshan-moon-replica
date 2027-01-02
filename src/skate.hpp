@@ -45,7 +45,7 @@ struct RideCam{
 struct Sound{
  static constexpr int SR=48000;std::atomic<float> speed{0},scrape{0},gain{.33f},gLv{0},brushLv{0},grassLv{0};std::atomic<int> gKind{0};std::atomic<bool> air{false},on{true};
  // 事件佇列（主執行緒寫、聲音執行緒讀）
- enum Sh{SH_PUSH,SH_POP,SH_LAND,SH_HIT,SH_FLIP,SH_CATCH,SH_LOCK,SH_BAIL,SH_SEAM,SH_LEAF,SH_KNOCK};struct Q{int k;float v;int x;};Q q[64];std::atomic<u32> qw{0};u32 qr=0;void shot(int k,float v=1,int x=0){u32 w=qw.load();q[w&63]={k,v,x};qw.store(w+1);}
+ enum Sh{SH_PUSH,SH_POP,SH_LAND,SH_HIT,SH_FLIP,SH_CATCH,SH_LOCK,SH_BAIL,SH_SEAM,SH_LEAF,SH_KNOCK,SH_STEP};struct Q{int k;float v;int x;};Q q[64];std::atomic<u32> qw{0};u32 qr=0;void shot(int k,float v=1,int x=0){u32 w=qw.load();q[w&63]={k,v,x};qw.store(w+1);}
  float sp=0,sc=0,ga=0,ai=0,gl=0,br_=0,gs=0;uint64_t s=88172645463325252ull;std::atomic<bool> run{false};thread th;FILE* pipe=nullptr;
  struct BP{float a=0,b=0;float go(float x,float f,float q){float g=2*sinf(PI*min(f,9000.f)/SR);float h=x-a-q*b;b+=g*h;a+=g*b;return b*q;}}; // 狀態變數帶通
  struct Ch{BP r1,r2,r3,w,am,le,p1,c1,c2,g1,g2,g3,md[7],wd[3],lf;float br=0,gr=0,tick=0,gg=0,l1=0,l2=0;}ch[2];double gp=0;float ePush=0,eC=0,eT=0,eLeaf=0,eFlip=0,eMetal=0,eWood=0,eBody=0;float swell=.5f,sw=.5f;int gk=0;
@@ -57,8 +57,8 @@ struct Sound{
  float n(){s^=s<<13;s^=s>>7;s^=s<<17;return float(int32_t(s>>32))*4.6566e-10f;}
  float seamAt=1.2f;
  // 每格把滑板狀態與事件交給聲音；gap：這裡的鋪面切縫間距（公尺）
- void note(const Ride&r){speed=r.mode==BAIL||r.mode==GRIND||r.mode==WALL&&r.wT<.05f?0:fabsf(r.v);scrape=r.scrape&&r.mode!=GRIND?1.f:0.f;air=r.air;grassLv=r.onGrass&&r.mode==ROLL?1.f:0.f;bool g=r.mode==GRIND;gLv=g?sat(fabsf(r.v)/5):0;if(g){int k=r.gmat;bool sl=r.gk==T_BOARD||r.gk==T_NOSE||r.gk==T_TAIL;gKind=(k==GR_RAIL||k==GR_PROP?1:0)|(sl?2:0);}
-  for(auto&e:r.evs)switch(e.t){case EV_PUSH:shot(SH_PUSH);break;case EV_POP:shot(SH_POP,.6f+.5f*sat(e.f/.85f));break;case EV_LAND:shot(SH_LAND,.35f+.75f*sat(e.f/5.f));break;case EV_HIT:shot(SH_HIT,sat(fabsf(r.shock)+.2f));break;case EV_FLIP:shot(SH_FLIP);break;case EV_CATCH:shot(SH_CATCH);break;case EV_GRIND:shot(SH_LOCK,1,(e.f==GR_RAIL||e.f==GR_PROP)?1:0);break;case EV_GOFF:shot(SH_LOCK,.35f,2);break;case EV_BAIL:shot(SH_BAIL);break;case EV_MAN:shot(SH_SEAM,.7f);break;case EV_MOFF:shot(SH_CATCH,.8f);break;case EV_WALL:shot(SH_LAND,.5f);break;case EV_RUSTLE:shot(SH_LEAF,1);break;}
+ void note(const Ride&r){speed=r.mode==BAIL||r.mode==FOOT||r.mode==GRIND||r.mode==WALL&&r.wT<.05f?0:fabsf(r.v);scrape=r.scrape&&r.mode!=GRIND?1.f:0.f;air=r.air;grassLv=r.onGrass&&r.mode==ROLL?1.f:0.f;bool g=r.mode==GRIND;gLv=g?sat(fabsf(r.v)/5):0;if(g){int k=r.gmat;bool sl=r.gk==T_BOARD||r.gk==T_NOSE||r.gk==T_TAIL;gKind=(k==GR_RAIL||k==GR_PROP?1:0)|(sl?2:0);}
+  for(auto&e:r.evs)switch(e.t){case EV_PUSH:shot(SH_PUSH);break;case EV_POP:shot(SH_POP,.6f+.5f*sat(e.f/.85f));break;case EV_LAND:shot(SH_LAND,.35f+.75f*sat(e.f/5.f));break;case EV_HIT:shot(SH_HIT,sat(fabsf(r.shock)+.2f));break;case EV_FLIP:shot(SH_FLIP);break;case EV_CATCH:shot(SH_CATCH);break;case EV_GRIND:shot(SH_LOCK,1,(e.f==GR_RAIL||e.f==GR_PROP)?1:0);break;case EV_GOFF:shot(SH_LOCK,.35f,2);break;case EV_BAIL:shot(SH_BAIL);break;case EV_MAN:shot(SH_SEAM,.7f);break;case EV_MOFF:shot(SH_CATCH,.8f);break;case EV_WALL:shot(SH_LAND,.5f);break;case EV_STEP:shot(SH_STEP);break;case EV_PICK:shot(SH_CATCH,.8f);break;case EV_PUT:shot(SH_LAND,.34f);break;case EV_RUSTLE:shot(SH_LEAF,1);break;}
   if(r.mode==ROLL&&!r.onGrass&&r.travel>seamAt){shot(SH_SEAM,sat(fabsf(r.v)/5)*(r.man?.6f:1.f),int(clamp(.36f/max(.5f,fabsf(r.v))*SR,600.f,20000.f)));seamAt=r.travel+1.5f+.9f*sinf(r.travel*3.7f)*sinf(r.travel*1.3f);}if(seamAt>r.travel+4)seamAt=r.travel+1;}
  void extra(float brush,float knock,float leaf){brushLv=brush;if(knock>0)shot(SH_KNOCK,knock);if(leaf>0)shot(SH_LEAF,leaf*.5f);}
  void quiet(){speed=0;scrape=0;air=false;gLv=0;brushLv=0;grassLv=0;}
@@ -72,6 +72,7 @@ struct Sound{
    case SH_LOCK:if(e.x==1)eMetal=max(eMetal,.9f*e.v);if(e.x==2){eMetal=max(eMetal,(gk&1)?.35f:0.f);}if(rec)play(e.x==1?wPop:wLand,.42f*e.v,(e.x==1?.92f:.80f)+.05f*r1,.45f,0,0,int(.16f*SR));else eC=.5f*e.v;eWood=.7f*e.v;break;
    case SH_BAIL:eBody=1;if(rec){float t=.03f;for(int k=0;k<6;k++){float a=powf(.72f,k);play(k&1?wLand:wPop,.95f*a,.82f+.30f*fabsf(n()),.55f,.03f,int(t*SR),int((.10f+.06f*fabsf(n()))*SR),n()*.5f);t+=.10f+.09f*fabsf(n())+.01f*k;}}else{eC=1;eT=1;}break;             // 人著地悶響、板子彈跳幾下
    case SH_SEAM:if(rec){play(wLand,.13f*e.v,1.25f+.08f*r1,.5f,.10f,0,int(.035f*SR));if(e.x)play(wLand,.10f*e.v,1.32f+.08f*r2,.5f,.10f,e.x,int(.035f*SR));}else eC=.25f*e.v;break;   // 前後輪先後壓過切縫
+   case SH_STEP:if(rec){play(wLand,.15f,.74f+.06f*r1,.16f,.03f,0,int(.07f*SR));play(wLand,.06f,1.15f+.1f*r2,.35f,.12f,int(.05f*SR),int(.05f*SR));}else eT=.15f;break;   // 腳步：悶的鞋底聲加一點沙沙
    case SH_LEAF:eLeaf=max(eLeaf,e.v);break;
    case SH_KNOCK:if(rec)play(wPop,.30f*e.v,.62f+.05f*r1,.22f,0,0,int(.22f*SR));eWood=1.f*e.v;break;}}
  void fill(float*o,int N){ // 交錯立體聲

@@ -16,6 +16,8 @@ struct Walkable{
   fine(parts[0].pos,nullptr);fine(parts[GLASS].pos,nullptr);for(auto&q:insts)if(!parts[q.part].leaf&&!parts[q.part].decal&&q.f.o.x>X0-1&&q.f.o.x<X1+1&&q.f.o.z>Z0-1&&q.f.o.z<Z1+1&&q.f.o.y<g(q.f.o.x,q.f.o.z)+4)fine(parts[q.part].pos,&q.f);
   for(auto&s:sinks)if(s.rise<=.10f)for(int j=max(0,int((s.b-Z0)/C));j<min(nz,int((s.d-Z0)/C)+1);j++)for(int i=max(0,int((s.a-X0)/C));i<min(nx,int((s.c-X0)/C)+1);i++)if(inside(s.p,X0+(i+.5f)*C,Z0+(j+.5f)*C))lawn[size_t(j)*nx+i]=1;   // 與路面齊平的草皮、土面：走得過，滑板會被拖慢
   for(auto&s:sinks)if(s.rise>.10f)for(int j=max(0,int((s.b-Z0)/C));j<min(nz,int((s.d-Z0)/C)+1);j++)for(int i=max(0,int((s.a-X0)/C));i<min(nx,int((s.c-X0)/C)+1);i++)if(inside(s.p,X0+(i+.5f)*C,Z0+(j+.5f)*C)){size_t k=size_t(j)*nx+i;block[k]=9;T[k]=max<int>(T[k],int(s.rise*100));}   // 高起的花台整座擋住
+  // 台階自己的立面、踏面前緣不算障礙：頂端跟旁邊的地面一樣高
+  {auto T0=T;for(int j=2;j<nz-2;j++)for(int i=2;i<nx-2;i++){size_t k=size_t(j)*nx+i;int v=T0[k];if(!v||v>24)continue;float m=-1e9f;for(int y=-2;y<3;y++)for(int x=-2;x<3;x++)m=max(m,H[k+ptrdiff_t(y)*nx+x]);if(m-H[k]>.065f&&H[k]+v*.01f<m+.03f)T[k]=0;}}
   auto b=block;TD=T;for(int j=2;j<nz-2;j++)for(int i=2;i<nx-2;i++){int v=T[size_t(j)*nx+i];if(v)for(int y=-2;y<3;y++)for(int x=-2;x<3;x++)if(x*x+y*y<=5){auto&t=TD[size_t(j+y)*nx+i+x];if(v>t)t=v;}}int r=int(.24f/C+.5f);for(int j=0;j<nz;j++)for(int i=0;i<nx;i++)if(b[j*nx+i]&1)for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)if(x*x+y*y<=r*r&&i+x>=0&&i+x<nx&&j+y>=0&&j+y<nz)block[(j+y)*nx+i+x]|=1;   // 身體半徑
   {auto ok=block;fill(ok.begin(),ok.end(),0);for(int j=0;j<nz;j++){float z=Z0+(j+.5f)*C;if(z>-55&&z<25)for(int i=0;i<nx;i++)if(inside(area,X0+(i+.5f)*C,z))ok[j*nx+i]=1;}
   // 其餘路段：影片路線兩側各 3.2 公尺，加上依 z 給的左右界線（花台、台階另一側也能走）；碰撞仍由幾何決定
